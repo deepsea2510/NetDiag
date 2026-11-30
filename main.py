@@ -25,7 +25,7 @@ def _setup_frozen_logging() -> None:
         return
     try:
         log_path = Path(sys.executable).resolve().parent / "NetDiag.log"
-        log_file = log_path.open("a", encoding="utf-8")
+        log_file = open(log_path, "a", encoding="utf-8")
         log_file.write(f"\n===== NetDiag 启动 {time.strftime('%Y-%m-%d %H:%M:%S')} =====\n")
         log_file.flush()
         sys.stdout = log_file

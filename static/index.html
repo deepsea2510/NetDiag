@@ -972,7 +972,7 @@
         document.querySelectorAll(`#${kind}TableWrap th`).forEach(
           (h) =>
             (h.onclick = () => {
-              const st = sortState[kind];
+              const { [kind]: st } = sortState;
               const k = h.dataset.k;
               st.dir = st.key === k ? -st.dir : 1;
               st.key = k;
