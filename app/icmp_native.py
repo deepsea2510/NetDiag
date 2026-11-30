@@ -183,7 +183,7 @@ def resolve(host: str) -> Optional[str]:
             return _resolve_cache[host]
     try:
         ip = socket.gethostbyname(host)
-    except (socket.gaierror, UnicodeError, OSError):
+    except OSError:
         ip = None
     with _resolve_lock:
         _resolve_cache[host] = ip

@@ -13,6 +13,9 @@
 from __future__ import annotations
 
 import argparse
+import logging
+logging.basicConfig(level=logging.INFO, format="%(message)s")
+LOG = logging.getLogger(__name__)
 import struct
 import sys
 from pathlib import Path
@@ -217,9 +220,9 @@ def main():
         p.end()
         canvas.save(str(out / "icon_preview.png"), "PNG")
 
-    print(f"ico  : {ico}  {ico.stat().st_size / 1024:.1f} KB")
-    print(f"png  : {out / 'netdiag_256.png'}")
-    print("sizes: " + ", ".join(str(s) for s in sorted(images)))
+    LOG.info(f"ico  : {ico}  {ico.stat().st_size / 1024:.1f} KB")
+    LOG.info(f"png  : {out / 'netdiag_256.png'}")
+    LOG.info("sizes: " + ", ".join(str(s) for s in sorted(images)))
 
 
 if __name__ == "__main__":

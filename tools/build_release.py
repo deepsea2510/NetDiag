@@ -9,6 +9,9 @@
 from __future__ import annotations
 
 import os
+import logging
+logging.basicConfig(level=logging.INFO, format="%(message)s")
+LOG = logging.getLogger(__name__)
 import shutil
 import subprocess
 import sys
@@ -27,7 +30,7 @@ PAYLOAD = os.path.join(ROOT, "build", "payload.zip")
 
 
 def log(msg: str) -> None:
-    print(f"[{time.strftime('%H:%M:%S')}] {msg}", flush=True)
+    LOG.info(f"[{time.strftime('%H:%M:%S')}] {msg}")
 
 
 def copy_tree(src: str, dst: str) -> None:

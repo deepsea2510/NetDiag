@@ -3,6 +3,8 @@
 不依赖 tkinter / PySide6：tkinter 在目标 Python 里没装，PySide6 会让安装包多出 60MB。
 """
 from __future__ import annotations
+import logging
+LOG = logging.getLogger(__name__)
 
 import ctypes
 from ctypes import wintypes as wt
@@ -130,7 +132,7 @@ def dpi_aware() -> None:
         try:
             user32.SetProcessDPIAware()
         except Exception:
-            pass
+            LOG.debug("exception ignored", exc_info=True)
 
 
 def ui_font() -> int:
@@ -392,7 +394,7 @@ def can_write_dir(path: str) -> bool:
         try:
             _os.remove(probe)
         except OSError:
-            pass
+            LOG.debug("exception ignored", exc_info=True)
         return False
 
 

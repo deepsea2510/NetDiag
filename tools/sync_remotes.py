@@ -10,6 +10,9 @@
 from __future__ import annotations
 
 import argparse
+import logging
+logging.basicConfig(level=logging.INFO, format="%(message)s")
+LOG = logging.getLogger(__name__)
 import os
 import subprocess
 import sys
@@ -20,7 +23,7 @@ REMOTES = ["origin", "gitee"]
 
 def run(cmd: list[str], dry: bool = False) -> tuple[int, str]:
     if dry:
-        print("  $ " + " ".join(cmd))
+        LOG.info("  $ " + " ".join(cmd))
         return 0, ""
     r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True,
                        encoding="utf-8", errors="replace",
@@ -44,41 +47,41 @@ def main() -> int:
     have = set(out.split())
     missing = [r for r in REMOTES if r not in have]
     if missing:
-        print(f"缺少远程：{missing}（先 git remote add <name> <url>）")
+        LOG.info(f"缺少远程：{missing}（先 git remote add <name> <url>）")
         return 2
 
     rc, out = run(["git", "status", "--porcelain"])
     if out.strip():
-        print("工作区有未提交改动，先提交再同步：")
-        print("\n".join(out.splitlines()[:10]))
+        LOG.info("工作区有未提交改动，先提交再同步：")
+        LOG.info("\n".join(out.splitlines()[:10]))
         return 3
 
-    print(f"分支 {args.branch} 同步开始" + ("（dry-run）" if args.dry_run else ""))
+    LOG.info(f"分支 {args.branch} 同步开始" + ("（dry-run）" if args.dry_run else ""))
     for remote in REMOTES:
-        print(f"[{remote}] 推送分支")
+        LOG.info(f"[{remote}] 推送分支")
         code, out = run(["git", "push", remote, args.branch], args.dry_run)
         if code != 0:
-            print(f"  失败：{out[-500:]}")
+            LOG.info(f"  失败：{out[-500:]}")
             return 4
-        print(f"[{remote}] 推送标签")
+        LOG.info(f"[{remote}] 推送标签")
         code, out = run(["git", "push", remote, "--tags"], args.dry_run)
         if code != 0:
-            print(f"  失败：{out[-500:]}")
+            LOG.info(f"  失败：{out[-500:]}")
             return 5
         if out:
-            print("  " + "\n  ".join(out.splitlines()[-4:]))
+            LOG.info("  " + "\n  ".join(out.splitlines()[-4:]))
 
     if not args.dry_run:
         run(["git", "fetch", "--all", "--tags", "--quiet"])
-        print("\n三方对比：")
+        LOG.info("\n三方对比：")
         local = rev("HEAD")
-        print(f"  本地      {local}")
+        LOG.info(f"  本地      {local}")
         for remote in REMOTES:
-            print(f"  {remote:9s} {rev(f'{remote}/{args.branch}')}")
+            LOG.info(f"  {remote:9s} {rev(f'{remote}/{args.branch}')}")
         if all(rev(f"{r}/{args.branch}") == local for r in REMOTES):
-            print("  一致 ✓")
+            LOG.info("  一致 ✓")
         else:
-            print("  不一致，请检查上面的推送输出")
+            LOG.info("  不一致，请检查上面的推送输出")
             return 6
     return 0
 

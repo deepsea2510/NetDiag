@@ -9,6 +9,9 @@
 from __future__ import annotations
 
 import threading
+import logging
+logging.basicConfig(level=logging.INFO, format="%(message)s")
+LOG = logging.getLogger(__name__)
 import time
 from unittest import mock
 
@@ -101,11 +104,11 @@ def main() -> int:
     for test in tests:
         try:
             test()
-            print(f"[PASS] {test.__name__}")
+            LOG.info(f"[PASS] {test.__name__}")
         except Exception as exc:                       # noqa: BLE001
             failed += 1
-            print(f"[FAIL] {test.__name__}: {exc}")
-    print(f"通过 {len(tests) - failed}/{len(tests)}")
+            LOG.info(f"[FAIL] {test.__name__}: {exc}")
+    LOG.info(f"通过 {len(tests) - failed}/{len(tests)}")
     return 1 if failed else 0
 
 

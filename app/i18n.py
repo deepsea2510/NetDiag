@@ -14,6 +14,8 @@
   即中文原文，避免引入额外 key 漂移。
 """
 from __future__ import annotations
+import logging
+LOG = logging.getLogger(__name__)
 
 import ctypes
 import re
@@ -861,7 +863,7 @@ def system_language() -> str:
             langid = int(ctypes.windll.kernel32.GetUserDefaultUILanguage())
             return ZH if (langid & 0x03FF) == 0x04 else EN
         except Exception:
-            pass
+            LOG.debug("exception ignored", exc_info=True)
     try:
         name = QLocale.system().name() or "en_US"
     except Exception:
@@ -1049,7 +1051,7 @@ def _apply(w, mapping, getter: str, setter: str) -> None:
         if cur in mapping:
             getattr(w, setter)(mapping[cur])
     except Exception:
-        pass
+        LOG.debug("exception ignored", exc_info=True)
 
 
 def _walk_menu(menu, mapping) -> None:
@@ -1063,7 +1065,7 @@ def _walk_menu(menu, mapping) -> None:
             if sub is not None:
                 _walk_menu(sub, mapping)
     except Exception:
-        pass
+        LOG.debug("exception ignored", exc_info=True)
 
 
 def retranslate_widget(root: QWidget) -> None:
@@ -1107,7 +1109,7 @@ def retranslate_widget(root: QWidget) -> None:
                     if it in mapping:
                         w.setItemText(i, mapping[it])
             except Exception:
-                pass
+                LOG.debug("exception ignored", exc_info=True)
             _apply(w, mapping, "placeholderText", "setPlaceholderText")
         elif isinstance(w, QListWidget):
             try:
@@ -1116,7 +1118,7 @@ def retranslate_widget(root: QWidget) -> None:
                     if it is not None and it.text() in mapping:
                         it.setText(mapping[it.text()])
             except Exception:
-                pass
+                LOG.debug("exception ignored", exc_info=True)
         elif isinstance(w, QTabWidget):
             try:
                 for i in range(w.count()):
@@ -1124,7 +1126,7 @@ def retranslate_widget(root: QWidget) -> None:
                     if it in mapping:
                         w.setTabText(i, mapping[it])
             except Exception:
-                pass
+                LOG.debug("exception ignored", exc_info=True)
         elif isinstance(w, QTableWidget):
             try:
                 for c in range(w.columnCount()):
@@ -1151,7 +1153,7 @@ def retranslate_widget(root: QWidget) -> None:
                         elif tip in mapping:
                             item.setToolTip(mapping[tip])
             except Exception:
-                pass
+                LOG.debug("exception ignored", exc_info=True)
 
         if isinstance(w, (QMenuBar, QMenu)):
             _walk_menu(w, mapping)
@@ -1159,7 +1161,7 @@ def retranslate_widget(root: QWidget) -> None:
         try:
             stack.extend(w.children())
         except Exception:
-            pass
+            LOG.debug("exception ignored", exc_info=True)
 
 
 def fit_table_columns(root: QWidget) -> None:
@@ -1189,7 +1191,7 @@ def fit_table_columns(root: QWidget) -> None:
                     if hdr.sectionResizeMode(c) == QHeaderView.Stretch:
                         continue
                 except Exception:
-                    pass
+                    LOG.debug("exception ignored", exc_info=True)
                 # 排序箭头 + 左右内边距（QSS QHeaderView::section padding 9px）
                 need = fm.horizontalAdvance(item.text()) + 34
                 # 建表时把设计宽度存在 _base_widths 上：切回中文要能落回去，
@@ -1200,4 +1202,4 @@ def fit_table_columns(root: QWidget) -> None:
                 if t.columnWidth(c) != want:
                     t.setColumnWidth(c, want)
         except Exception:
-            pass
+            LOG.debug("exception ignored", exc_info=True)

@@ -12,6 +12,9 @@
 from __future__ import annotations
 
 import argparse
+import logging
+logging.basicConfig(level=logging.INFO, format="%(message)s")
+LOG = logging.getLogger(__name__)
 import gzip
 import json
 import os
@@ -39,13 +42,13 @@ def load_local(folder: str) -> tuple[dict, dict]:
     for registry, name in LOCAL_NAMES.items():
         path = os.path.join(folder, name)
         if not os.path.isfile(path):
-            print(f"  跳过 {registry}: 缺 {name}")
+            LOG.info(f"  跳过 {registry}: 缺 {name}")
             continue
         with open(path, "rb") as fh:
             part = device_id._parse_ieee_csv(fh.read())
         by_registry[registry] = len(part)
         db.update(part)
-        print(f"  {registry:5} {len(part):6,} 条")
+        LOG.info(f"  {registry:5} {len(part):6,} 条")
     return db, by_registry
 
 
@@ -57,15 +60,15 @@ def main() -> int:
 
     started = time.time()
     if args.from_dir:
-        print(f"从本地目录读取：{args.from_dir}")
+        LOG.info(f"从本地目录读取：{args.from_dir}")
         db, by_registry = load_local(args.from_dir)
     else:
-        print("从 IEEE 下载五张注册表…")
+        LOG.info("从 IEEE 下载五张注册表…")
         db, by_registry = device_id.fetch_ieee_db(
-            timeout=45, progress=lambda i, n, reg: print(f"  [{i}/{n}] {reg}"))
+            timeout=45, progress=lambda i, n, reg: LOG.info(f"  [{i}/{n}] {reg}"))
 
     if len(db) < device_id._MIN_DB:
-        print(f"！条目过少（{len(db)}），疑似下载残缺，放弃写出")
+        LOG.info(f"！条目过少（{len(db)}），疑似下载残缺，放弃写出")
         return 2
 
     os.makedirs(os.path.dirname(args.out), exist_ok=True)
@@ -76,9 +79,9 @@ def main() -> int:
 
     size = os.path.getsize(args.out)
     longest = max(len(k) for k in db)
-    print(f"\n合计 {len(db):,} 条（最长前缀 {longest} hex），{len(by_registry)} 张表")
-    print(f"输出 {args.out}")
-    print(f"      {size:,} B（{size / 1048576:.2f} MB），用时 {time.time() - started:.1f}s")
+    LOG.info(f"\n合计 {len(db):,} 条（最长前缀 {longest} hex），{len(by_registry)} 张表")
+    LOG.info(f"输出 {args.out}")
+    LOG.info(f"      {size:,} B（{size / 1048576:.2f} MB），用时 {time.time() - started:.1f}s")
     return 0
 
 

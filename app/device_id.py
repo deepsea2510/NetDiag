@@ -695,7 +695,7 @@ def local_addresses() -> set[str]:
     try:
         for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
             found.add(info[4][0])
-    except (OSError, socket.gaierror):
+    except OSError:
         pass
     found.update({"127.0.0.1"})
     return found

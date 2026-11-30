@@ -3,6 +3,8 @@
 直接调用 app/ 下的引擎模块（纯 Python 逻辑），无 HTML / WebView / HTTP 层。
 """
 from __future__ import annotations
+import logging
+LOG = logging.getLogger(__name__)
 
 import bisect
 import html
@@ -635,7 +637,8 @@ class OidManagerDialog(QDialog):
         lay.addWidget(self.table, 1)
 
         foot = QHBoxLayout()
-        imp = QPushButton("📥 导入 MIB 文件"); imp.setObjectName("run")
+        imp = QPushButton("📥 导入 MIB 文件")
+        imp.setObjectName("run")
         imp.clicked.connect(self._import_mib)
         clear_mib = QPushButton("清空已导入 MIB")
         clear_mib.clicked.connect(self._clear_mib)
@@ -643,8 +646,11 @@ class OidManagerDialog(QDialog):
         drop.clicked.connect(self._remove_selected)
         close = QPushButton("关闭")
         close.clicked.connect(self.accept)
-        foot.addWidget(imp); foot.addWidget(clear_mib); foot.addWidget(drop)
-        foot.addStretch(1); foot.addWidget(close)
+        foot.addWidget(imp)
+        foot.addWidget(clear_mib)
+        foot.addWidget(drop)
+        foot.addStretch(1)
+        foot.addWidget(close)
         lay.addLayout(foot)
 
         self._reload()
@@ -696,7 +702,8 @@ class OidManagerDialog(QDialog):
         except ValueError as exc:
             QMessageBox.warning(self, "输入不正确", str(exc))
             return
-        self.oid_in.clear(); self.name_in.clear()
+        self.oid_in.clear()
+        self.name_in.clear()
         self._reload()
         self.filter.setText(oid)
         self.table.selectRow(0)
@@ -779,11 +786,15 @@ class WmiPresetDialog(QDialog):
             self.wp_list.addItem(item)
         gl.addWidget(self.wp_list)
         row = QHBoxLayout()
-        b_add = QPushButton("添加预设…"); b_add.setObjectName("preset")
+        b_add = QPushButton("添加预设…")
+        b_add.setObjectName("preset")
         b_add.clicked.connect(self._add_files)
-        b_rm = QPushButton("移除选中"); b_rm.setObjectName("preset")
+        b_rm = QPushButton("移除选中")
+        b_rm.setObjectName("preset")
         b_rm.clicked.connect(self._remove_files)
-        row.addWidget(b_add); row.addWidget(b_rm); row.addStretch(1)
+        row.addWidget(b_add)
+        row.addWidget(b_rm)
+        row.addStretch(1)
         gl.addLayout(row)
         lay.addWidget(group)
 
@@ -791,7 +802,8 @@ class WmiPresetDialog(QDialog):
         self.wp_table = QTableWidget(0, 3)
         self.wp_table.setHorizontalHeaderLabels(["名称", "命名空间", "说明 / WQL"])
         self.wp_table.horizontalHeader().setSectionResizeMode(2, QHeaderView.Stretch)
-        self.wp_table.setColumnWidth(0, 150); self.wp_table.setColumnWidth(1, 120)
+        self.wp_table.setColumnWidth(0, 150)
+        self.wp_table.setColumnWidth(1, 120)
         self.wp_table.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.wp_table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.wp_table.doubleClicked.connect(self._pick)
@@ -801,10 +813,14 @@ class WmiPresetDialog(QDialog):
         self._reload()
 
         btns = QHBoxLayout()
-        b_load = QPushButton("加载选中"); b_load.setObjectName("run")
+        b_load = QPushButton("加载选中")
+        b_load.setObjectName("run")
         b_load.clicked.connect(self._pick)
-        b_close = QPushButton("关闭"); b_close.clicked.connect(self.reject)
-        btns.addStretch(1); btns.addWidget(b_close); btns.addWidget(b_load)
+        b_close = QPushButton("关闭")
+        b_close.clicked.connect(self.reject)
+        btns.addStretch(1)
+        btns.addWidget(b_close)
+        btns.addWidget(b_load)
         lay.addLayout(btns)
 
     def _active_files(self):
@@ -838,7 +854,8 @@ class WmiPresetDialog(QDialog):
                 QMessageBox.warning(self, "预设文件无效", f"{path}\n{msg}")
                 continue
             if path not in self.files:
-                self.files.append(path); self.enabled.append(True)
+                self.files.append(path)
+                self.enabled.append(True)
                 item = QListWidgetItem(os.path.basename(path))
                 item.setData(Qt.UserRole, path)
                 item.setFlags(item.flags() | Qt.ItemIsUserCheckable)
@@ -896,11 +913,15 @@ class SyslogRuleDialog(QDialog):
             self.sr_list.addItem(item)
         gl.addWidget(self.sr_list)
         row = QHBoxLayout()
-        b_add = QPushButton("添加规则…"); b_add.setObjectName("preset")
+        b_add = QPushButton("添加规则…")
+        b_add.setObjectName("preset")
         b_add.clicked.connect(self._add_files)
-        b_rm = QPushButton("移除选中"); b_rm.setObjectName("preset")
+        b_rm = QPushButton("移除选中")
+        b_rm.setObjectName("preset")
         b_rm.clicked.connect(self._remove_files)
-        row.addWidget(b_add); row.addWidget(b_rm); row.addStretch(1)
+        row.addWidget(b_add)
+        row.addWidget(b_rm)
+        row.addStretch(1)
         gl.addLayout(row)
         lay.addWidget(group)
 
@@ -924,18 +945,26 @@ class SyslogRuleDialog(QDialog):
             "例：<34>Oct 11 22:14:15 mymachine sshd[1234]: Failed password for root from 10.0.0.1")
         self.sr_sample.setMinimumHeight(60)
         tl.addWidget(self.sr_sample)
-        b_test = QPushButton("测试匹配"); b_test.setObjectName("preset")
-        b_test.setFixedWidth(110); b_test.clicked.connect(self._test)
+        b_test = QPushButton("测试匹配")
+        b_test.setObjectName("preset")
+        b_test.setFixedWidth(110)
+        b_test.clicked.connect(self._test)
         tl.addWidget(b_test, 0, Qt.AlignLeft)
-        self.sr_result = QTextEdit(); self.sr_result.setReadOnly(True)
+        self.sr_result = QTextEdit()
+        self.sr_result.setReadOnly(True)
         self.sr_result.setMinimumHeight(80)
         tl.addWidget(self.sr_result)
         lay.addWidget(test)
 
         btns = QHBoxLayout()
-        ok = QPushButton("应用"); ok.setObjectName("run"); ok.clicked.connect(self.accept)
-        cancel = QPushButton("取消"); cancel.clicked.connect(self.reject)
-        btns.addStretch(1); btns.addWidget(cancel); btns.addWidget(ok)
+        ok = QPushButton("应用")
+        ok.setObjectName("run")
+        ok.clicked.connect(self.accept)
+        cancel = QPushButton("取消")
+        cancel.clicked.connect(self.reject)
+        btns.addStretch(1)
+        btns.addWidget(cancel)
+        btns.addWidget(ok)
         lay.addLayout(btns)
 
     def _active_files(self):
@@ -973,7 +1002,8 @@ class SyslogRuleDialog(QDialog):
                 QMessageBox.warning(self, "规则文件无效", f"{path}\n{msg}")
                 continue
             if path not in self.files:
-                self.files.append(path); self.enabled.append(True)
+                self.files.append(path)
+                self.enabled.append(True)
                 item = QListWidgetItem(os.path.basename(path))
                 item.setData(Qt.UserRole, path)
                 item.setFlags(item.flags() | Qt.ItemIsUserCheckable)
@@ -1045,12 +1075,17 @@ class FingerprintDialog(QDialog):
             self._add_item(path, on)
         gl.addWidget(self.fp_list, 1)
         row = QHBoxLayout()
-        b_add = QPushButton("添加规则…"); b_add.clicked.connect(self._add_files)
-        b_rm = QPushButton("移除选中"); b_rm.clicked.connect(self._remove_files)
-        b_all = QPushButton("全选"); b_all.clicked.connect(lambda: self._toggle_all(True))
-        b_none = QPushButton("全不选"); b_none.clicked.connect(lambda: self._toggle_all(False))
+        b_add = QPushButton("添加规则…")
+        b_add.clicked.connect(self._add_files)
+        b_rm = QPushButton("移除选中")
+        b_rm.clicked.connect(self._remove_files)
+        b_all = QPushButton("全选")
+        b_all.clicked.connect(lambda: self._toggle_all(True))
+        b_none = QPushButton("全不选")
+        b_none.clicked.connect(lambda: self._toggle_all(False))
         for b in (b_add, b_rm, b_all, b_none):
-            b.setObjectName("preset"); row.addWidget(b)
+            b.setObjectName("preset")
+            row.addWidget(b)
         row.addStretch(1)
         gl.addLayout(row)
         lay.addWidget(group, 1)
@@ -1062,18 +1097,26 @@ class FingerprintDialog(QDialog):
         self.fp_sample.setPlaceholderText("例：SSH-2.0-OpenSSH_9.2p1 Debian-2\n或：HTTP/1.1 200 OK\\nServer: nginx/1.24.0")
         self.fp_sample.setMinimumHeight(70)
         tl.addWidget(self.fp_sample)
-        b_test = QPushButton("测试匹配"); b_test.setObjectName("preset")
-        b_test.setFixedWidth(110); b_test.clicked.connect(self._test_match)
+        b_test = QPushButton("测试匹配")
+        b_test.setObjectName("preset")
+        b_test.setFixedWidth(110)
+        b_test.clicked.connect(self._test_match)
         tl.addWidget(b_test, 0, Qt.AlignLeft)
-        self.fp_result = QTextEdit(); self.fp_result.setReadOnly(True)
+        self.fp_result = QTextEdit()
+        self.fp_result.setReadOnly(True)
         self.fp_result.setMinimumHeight(70)
         tl.addWidget(self.fp_result)
         lay.addWidget(test)
 
         btns = QHBoxLayout()
-        ok = QPushButton("应用"); ok.setObjectName("run"); ok.clicked.connect(self.accept)
-        cancel = QPushButton("取消"); cancel.clicked.connect(self.reject)
-        btns.addStretch(1); btns.addWidget(cancel); btns.addWidget(ok)
+        ok = QPushButton("应用")
+        ok.setObjectName("run")
+        ok.clicked.connect(self.accept)
+        cancel = QPushButton("取消")
+        cancel.clicked.connect(self.reject)
+        btns.addStretch(1)
+        btns.addWidget(cancel)
+        btns.addWidget(ok)
         lay.addLayout(btns)
 
     def _add_item(self, path: str, on: bool):
@@ -1304,7 +1347,9 @@ class WeakCredDialog(QDialog):
         ok.clicked.connect(self._accept)
         lay.addWidget(self.count)
         row.addStretch(1)
-        row.addWidget(reset); row.addWidget(cancel); row.addWidget(ok)
+        row.addWidget(reset)
+        row.addWidget(cancel)
+        row.addWidget(ok)
         lay.addLayout(row)
 
         self.text.textChanged.connect(self._refresh)
@@ -1635,12 +1680,17 @@ class SqlScriptDialog(QDialog):
         lay.addWidget(self.edit)
         foot = QHBoxLayout()
         foot.addStretch(1)
-        copy_btn = QPushButton("复制到剪贴板"); copy_btn.setObjectName("preset")
+        copy_btn = QPushButton("复制到剪贴板")
+        copy_btn.setObjectName("preset")
         copy_btn.clicked.connect(self._copy)
-        save_btn = QPushButton("保存为 .sql…"); save_btn.setObjectName("preset")
+        save_btn = QPushButton("保存为 .sql…")
+        save_btn.setObjectName("preset")
         save_btn.clicked.connect(self._save)
-        close_btn = QPushButton("关闭"); close_btn.clicked.connect(self.accept)
-        foot.addWidget(copy_btn); foot.addWidget(save_btn); foot.addWidget(close_btn)
+        close_btn = QPushButton("关闭")
+        close_btn.clicked.connect(self.accept)
+        foot.addWidget(copy_btn)
+        foot.addWidget(save_btn)
+        foot.addWidget(close_btn)
         lay.addLayout(foot)
 
     def _copy(self) -> None:
@@ -1688,12 +1738,14 @@ class SyslogStorageDialog(QDialog):
         self.path_edit = QLineEdit(cfg.get("path", ""))
         self.path_edit.setPlaceholderText("留空 = 默认 %APPDATA%\\NetDiag\\syslog\\ 下；可填任意本地绝对路径")
         top.addWidget(self.path_edit, 1, 1, 1, 2)
-        self.path_btn = QPushButton("浏览…"); self.path_btn.setObjectName("preset")
+        self.path_btn = QPushButton("浏览…")
+        self.path_btn.setObjectName("preset")
         self.path_btn.clicked.connect(self._browse)
         top.addWidget(self.path_btn, 1, 3)
 
         top.addWidget(QLabel("SQLite 分片阈值(MB)"), 2, 0)
-        self.shard_mb = QSpinBox(); self.shard_mb.setRange(0, 4096)
+        self.shard_mb = QSpinBox()
+        self.shard_mb.setRange(0, 4096)
         self.shard_mb.setToolTip("当前库达到该体积自动换新库；0 表示不分片，旧库会保留并参与查询")
         top.addWidget(self.shard_mb, 2, 1)
         self.shard_hint = QLabel("默认 500 MB；0 = 保持单库。旧分片不会因切换而删除。")
@@ -1708,13 +1760,16 @@ class SyslogStorageDialog(QDialog):
         self.by_source = QCheckBox("按日志源分成多个文件（关闭则所有来源写一个文件）")
         arc.addWidget(self.by_source, 0, 0, 1, 4)
         arc.addWidget(QLabel("单文件超过(MB)"), 1, 0)
-        self.max_mb = QSpinBox(); self.max_mb.setRange(0, 4096)
+        self.max_mb = QSpinBox()
+        self.max_mb.setRange(0, 4096)
         arc.addWidget(self.max_mb, 1, 1)
         arc.addWidget(QLabel("或超过(小时)"), 1, 2)
-        self.max_hours = QSpinBox(); self.max_hours.setRange(0, 8760)
+        self.max_hours = QSpinBox()
+        self.max_hours.setRange(0, 8760)
         arc.addWidget(self.max_hours, 1, 3)
         arc.addWidget(QLabel("每源保留份数"), 2, 0)
-        self.keep = QSpinBox(); self.keep.setRange(1, 200)
+        self.keep = QSpinBox()
+        self.keep.setRange(1, 200)
         arc.addWidget(self.keep, 2, 1)
         self.gzip = QCheckBox("归档时 gzip 压缩")
         arc.addWidget(self.gzip, 2, 2, 1, 2)
@@ -1730,30 +1785,38 @@ class SyslogStorageDialog(QDialog):
         self.db_type.currentIndexChanged.connect(self._sync_db_visible)
         dbg.addWidget(self.db_type, 0, 1, 1, 3)
         dbg.addWidget(QLabel("主机"), 1, 0)
-        self.db_host = QLineEdit(); dbg.addWidget(self.db_host, 1, 1)
+        self.db_host = QLineEdit()
+        dbg.addWidget(self.db_host, 1, 1)
         dbg.addWidget(QLabel("端口"), 1, 2)
-        self.db_port = QSpinBox(); self.db_port.setRange(0, 65535)
+        self.db_port = QSpinBox()
+        self.db_port.setRange(0, 65535)
         dbg.addWidget(self.db_port, 1, 3)
         dbg.addWidget(QLabel("库 / 服务名"), 2, 0)
-        self.db_name = QLineEdit(); dbg.addWidget(self.db_name, 2, 1)
+        self.db_name = QLineEdit()
+        dbg.addWidget(self.db_name, 2, 1)
         dbg.addWidget(QLabel("数据表"), 2, 2)
-        self.db_table = QLineEdit(); dbg.addWidget(self.db_table, 2, 3)
+        self.db_table = QLineEdit()
+        dbg.addWidget(self.db_table, 2, 3)
         dbg.addWidget(QLabel("用户名"), 3, 0)
-        self.db_user = QLineEdit(); dbg.addWidget(self.db_user, 3, 1)
+        self.db_user = QLineEdit()
+        dbg.addWidget(self.db_user, 3, 1)
         dbg.addWidget(QLabel("密码"), 3, 2)
-        self.db_pass = QLineEdit(); self.db_pass.setEchoMode(QLineEdit.Password)
+        self.db_pass = QLineEdit()
+        self.db_pass.setEchoMode(QLineEdit.Password)
         dbg.addWidget(self.db_pass, 3, 3)
         dbg.addWidget(QLabel("DSN / 连接串"), 4, 0)
         self.db_dsn = QLineEdit()
         self.db_dsn.setPlaceholderText("Oracle 可填 host:port/service；通用 ODBC 可填完整连接串")
         dbg.addWidget(self.db_dsn, 4, 1, 1, 3)
-        self.db_test = QPushButton("测试连接"); self.db_test.setObjectName("preset")
+        self.db_test = QPushButton("测试连接")
+        self.db_test.setObjectName("preset")
         self.db_test.clicked.connect(self._test)
         dbg.addWidget(self.db_test, 5, 0)
         self.db_hint = QLabel("SQLite 驱动内置；其余驱动随发行版打包（ODBC 方式还需目标机装对应 ODBC 驱动）。")
         self.db_hint.setWordWrap(True)
         dbg.addWidget(self.db_hint, 5, 1, 1, 3)
-        self.db_script = QPushButton("生成初始化 SQL…"); self.db_script.setObjectName("preset")
+        self.db_script = QPushButton("生成初始化 SQL…")
+        self.db_script.setObjectName("preset")
         self.db_script.setToolTip("生成给 DBA 执行的建库 / 授权 / 建表脚本；不会新建数据库实例，也不会写入当前密码")
         self.db_script.clicked.connect(self._show_init_script)
         dbg.addWidget(self.db_script, 6, 0)
@@ -1769,9 +1832,13 @@ class SyslogStorageDialog(QDialog):
 
         foot = QHBoxLayout()
         foot.addStretch(1)
-        cancel = QPushButton("取消"); cancel.clicked.connect(self.reject)
-        ok = QPushButton("保存"); ok.setObjectName("run"); ok.clicked.connect(self._save)
-        foot.addWidget(cancel); foot.addWidget(ok)
+        cancel = QPushButton("取消")
+        cancel.clicked.connect(self.reject)
+        ok = QPushButton("保存")
+        ok.setObjectName("run")
+        ok.clicked.connect(self._save)
+        foot.addWidget(cancel)
+        foot.addWidget(ok)
         lay.addLayout(foot)
 
         self.shard_mb.setValue(cfg["sqlite"]["shard_mb"])
@@ -1782,9 +1849,12 @@ class SyslogStorageDialog(QDialog):
         self.keep.setValue(a["keep"])
         self.gzip.setChecked(a["gzip"])
         d = cfg["database"]
-        self.db_host.setText(d["host"]); self.db_port.setValue(d["port"])
-        self.db_name.setText(d["name"]); self.db_user.setText(d["user"])
-        self.db_pass.setText(d["password"]); self.db_table.setText(d["table"])
+        self.db_host.setText(d["host"])
+        self.db_port.setValue(d["port"])
+        self.db_name.setText(d["name"])
+        self.db_user.setText(d["user"])
+        self.db_pass.setText(d["password"])
+        self.db_table.setText(d["table"])
         self.db_dsn.setText(d["dsn"])
         self.mode_box.currentIndexChanged.emit(self.mode_box.currentIndex())
         self._sync_db_visible()
@@ -1887,32 +1957,44 @@ class SyslogHistoryDialog(QDialog):
         self.keyword.setPlaceholderText("匹配消息 / 主机 / 原文 / 分类 / 标签")
         form.addWidget(self.keyword, 0, 1, 1, 3)
         form.addWidget(QLabel("来源主机"), 0, 4)
-        self.host = QLineEdit(); self.host.setPlaceholderText("精确匹配")
+        self.host = QLineEdit()
+        self.host.setPlaceholderText("精确匹配")
         form.addWidget(self.host, 0, 5)
 
         form.addWidget(QLabel("级别"), 1, 0)
-        self.severity = QComboBox(); self.severity.addItem("全部", "")
+        self.severity = QComboBox()
+        self.severity.addItem("全部", "")
         for value in syslog_engine.SEVERITIES.values():
             self.severity.addItem(value, value)
         form.addWidget(self.severity, 1, 1)
         form.addWidget(QLabel("分类"), 1, 2)
-        self.category = QLineEdit(); self.category.setPlaceholderText("精确匹配")
+        self.category = QLineEdit()
+        self.category.setPlaceholderText("精确匹配")
         form.addWidget(self.category, 1, 3)
         form.addWidget(QLabel("最近分钟"), 1, 4)
-        self.since = QSpinBox(); self.since.setRange(0, 525600); self.since.setSuffix(" 分")
+        self.since = QSpinBox()
+        self.since.setRange(0, 525600)
+        self.since.setSuffix(" 分")
         self.since.setToolTip("0 表示不限时间")
         form.addWidget(self.since, 1, 5)
 
         form.addWidget(QLabel("最多返回"), 2, 0)
-        self.limit = QSpinBox(); self.limit.setRange(1, 5000); self.limit.setValue(500)
+        self.limit = QSpinBox()
+        self.limit.setRange(1, 5000)
+        self.limit.setValue(500)
         form.addWidget(self.limit, 2, 1)
         bar = QHBoxLayout()
-        self.run_btn = QPushButton("查询"); self.run_btn.setObjectName("run")
+        self.run_btn = QPushButton("查询")
+        self.run_btn.setObjectName("run")
         self.run_btn.clicked.connect(self._run_query)
-        self.export_btn = QPushButton("导出结果"); self.export_btn.setObjectName("preset")
+        self.export_btn = QPushButton("导出结果")
+        self.export_btn.setObjectName("preset")
         self.export_btn.clicked.connect(self._export)
-        close_btn = QPushButton("关闭"); close_btn.clicked.connect(self.close)
-        bar.addWidget(self.run_btn); bar.addWidget(self.export_btn); bar.addStretch(1)
+        close_btn = QPushButton("关闭")
+        close_btn.clicked.connect(self.close)
+        bar.addWidget(self.run_btn)
+        bar.addWidget(self.export_btn)
+        bar.addStretch(1)
         bar.addWidget(close_btn)
         form.addLayout(bar, 2, 2, 1, 4)
         lay.addLayout(form)
@@ -2100,20 +2182,20 @@ class MainWindow(QMainWindow):
                 try:
                     render_stats(label, [tuple(r) for r in rows])
                 except Exception:
-                    pass
+                    LOG.debug("exception ignored", exc_info=True)
         try:
             self._sync_weak_dict_tip()
         except Exception:
-            pass
+            LOG.debug("exception ignored", exc_info=True)
         try:
             self._refresh_syslog_store_label()
         except Exception:
-            pass
+            LOG.debug("exception ignored", exc_info=True)
         try:
             if not self.syslog_receiver.running:
                 self._refresh_syslog_nics()
         except Exception:
-            pass
+            LOG.debug("exception ignored", exc_info=True)
         wmi_env = getattr(self, "wmi_env", None)
         if wmi_env is not None:
             try:
@@ -2136,7 +2218,7 @@ class MainWindow(QMainWindow):
                 self.syslog_receiver.stop()
             self.syslog_store.close()
         except Exception:
-            pass
+            LOG.debug("exception ignored", exc_info=True)
         for name in ("worker", "trace_worker", "snmp_worker", "wmi_worker",
                      "scan_worker", "identify_worker", "vendor_db_worker"):
             worker = getattr(self, name, None)
@@ -2149,7 +2231,7 @@ class MainWindow(QMainWindow):
                 if worker.isRunning():
                     worker.wait(2000)
             except Exception:
-                pass
+                LOG.debug("exception ignored", exc_info=True)
         super().closeEvent(event)
 
     # ---------------- UI 构建 ----------------
@@ -2318,19 +2400,32 @@ class MainWindow(QMainWindow):
         g.addWidget(self.net_hint, 1, 4)
 
         g.addWidget(QLabel("每主机包数"), 2, 0)
-        self.ping_count = QSpinBox(); self.ping_count.setRange(1, 20); self.ping_count.setValue(4)
+        self.ping_count = QSpinBox()
+        self.ping_count.setRange(1, 20)
+        self.ping_count.setValue(4)
         g.addWidget(self.ping_count, 2, 1)
         g.addWidget(QLabel("超时(ms)"), 2, 2)
-        self.ping_timeout = QSpinBox(); self.ping_timeout.setRange(100, 10000); self.ping_timeout.setSingleStep(100); self.ping_timeout.setValue(1000)
+        self.ping_timeout = QSpinBox()
+        self.ping_timeout.setRange(100, 10000)
+        self.ping_timeout.setSingleStep(100)
+        self.ping_timeout.setValue(1000)
         g.addWidget(self.ping_timeout, 2, 3)
         g.addWidget(QLabel("并发数"), 2, 4)
-        self.ping_workers = QSpinBox(); self.ping_workers.setRange(1, 512); self.ping_workers.setValue(128)
+        self.ping_workers = QSpinBox()
+        self.ping_workers.setRange(1, 512)
+        self.ping_workers.setValue(128)
         g.addWidget(self.ping_workers, 2, 5)
 
         actions = QHBoxLayout()
-        self.ping_run = QPushButton("开始 Ping"); self.ping_run.setObjectName("run"); self.ping_run.clicked.connect(self._start_ping)
-        self.ping_stop = QPushButton("停止"); self.ping_stop.setObjectName("stop"); self.ping_stop.setEnabled(False); self.ping_stop.clicked.connect(self._stop_ping)
-        self.ping_clear = QPushButton("清空结果"); self.ping_clear.clicked.connect(self._clear_ping)
+        self.ping_run = QPushButton("开始 Ping")
+        self.ping_run.setObjectName("run")
+        self.ping_run.clicked.connect(self._start_ping)
+        self.ping_stop = QPushButton("停止")
+        self.ping_stop.setObjectName("stop")
+        self.ping_stop.setEnabled(False)
+        self.ping_stop.clicked.connect(self._stop_ping)
+        self.ping_clear = QPushButton("清空结果")
+        self.ping_clear.clicked.connect(self._clear_ping)
         self.ping_sort = QComboBox()
         self.ping_sort.addItems(["按 IP 顺序", "在线优先", "延迟从低到高"])
         # 宽度交给内容决定：中文「延迟从低到高」与英文 "Latency Ascending"
@@ -2341,15 +2436,22 @@ class MainWindow(QMainWindow):
             "在线优先：在线的排前面，同组内仍按 IP 顺序\n"
             "延迟从低到高：按平均延迟排序，无响应的排在最后")
         hint = QLabel("双击在线 IP 扫描端口 · 右键可送入 SNMP / WMI")
-        actions.addWidget(self.ping_run); actions.addWidget(self.ping_stop); actions.addWidget(self.ping_clear)
-        self.export_ping = QPushButton("导出结果"); self.export_ping.setObjectName("preset")
+        actions.addWidget(self.ping_run)
+        actions.addWidget(self.ping_stop)
+        actions.addWidget(self.ping_clear)
+        self.export_ping = QPushButton("导出结果")
+        self.export_ping.setObjectName("preset")
         self.export_ping.clicked.connect(self._export_ping)
         actions.addWidget(self.export_ping)
-        actions.addSpacing(10); actions.addWidget(QLabel("排序")); actions.addWidget(self.ping_sort)
-        actions.addStretch(1); actions.addWidget(hint)
+        actions.addSpacing(10)
+        actions.addWidget(QLabel("排序"))
+        actions.addWidget(self.ping_sort)
+        actions.addStretch(1)
+        actions.addWidget(hint)
         g.addLayout(actions, 3, 0, 1, 6)
 
-        self.ping_bar = QProgressBar(); self.ping_bar.setVisible(False)
+        self.ping_bar = QProgressBar()
+        self.ping_bar.setVisible(False)
         g.addWidget(self.ping_bar, 4, 0, 1, 6)
         lay.addWidget(cfg)
 
@@ -2381,7 +2483,8 @@ class MainWindow(QMainWindow):
         QTimer.singleShot(300, self._refresh_vendor_db_label)
         sl.addLayout(row_id)
         self.ping_identify.toggled.connect(self._on_identify_toggled)
-        self.ping_filter = QLineEdit(); self.ping_filter.setPlaceholderText("🔎 过滤主机 / IP / 厂商...")
+        self.ping_filter = QLineEdit()
+        self.ping_filter.setPlaceholderText("🔎 过滤主机 / IP / 厂商...")
         self.ping_filter.textChanged.connect(lambda: self._filter_table(self.ping_table, self.ping_filter.text(), {0, 2, 3}))
         sl.addWidget(self.ping_filter)
         self.ping_table = self._make_table(
@@ -2436,9 +2539,12 @@ class MainWindow(QMainWindow):
         preset.addWidget(QLabel("快捷端口："))
         self.preset_btns = {}
         for key, text in [("common", "常规端口"), ("all", "全部端口 (1-65535)"), ("web", "Web 常用")]:
-            btn = QPushButton(text); btn.setObjectName("preset"); btn.setCheckable(True)
+            btn = QPushButton(text)
+            btn.setObjectName("preset")
+            btn.setCheckable(True)
             btn.clicked.connect(lambda checked=False, k=key: self._apply_preset(k))
-            preset.addWidget(btn); self.preset_btns[key] = btn
+            preset.addWidget(btn)
+            self.preset_btns[key] = btn
         preset.addSpacing(10)
         preset.addWidget(QLabel("端口:协议"))
         self.scan_portmap = QLineEdit()
@@ -2452,15 +2558,22 @@ class MainWindow(QMainWindow):
         g.addLayout(preset, 2, 0, 1, 6)
 
         g.addWidget(QLabel("协议"), 3, 0)
-        self.scan_proto = QComboBox(); self.scan_proto.addItems(["tcp", "udp"])
+        self.scan_proto = QComboBox()
+        self.scan_proto.addItems(["tcp", "udp"])
         g.addWidget(self.scan_proto, 3, 1)
         g.addWidget(QLabel("超时(秒)"), 3, 2)
-        self.scan_timeout = QDoubleSpinBox(); self.scan_timeout.setRange(0.1, 10.0); self.scan_timeout.setSingleStep(0.1); self.scan_timeout.setValue(0.6)
+        self.scan_timeout = QDoubleSpinBox()
+        self.scan_timeout.setRange(0.1, 10.0)
+        self.scan_timeout.setSingleStep(0.1)
+        self.scan_timeout.setValue(0.6)
         g.addWidget(self.scan_timeout, 3, 3)
         g.addWidget(QLabel("并发数"), 3, 4)
-        self.scan_workers = QSpinBox(); self.scan_workers.setRange(1, 1000); self.scan_workers.setValue(100)
+        self.scan_workers = QSpinBox()
+        self.scan_workers.setRange(1, 1000)
+        self.scan_workers.setValue(100)
         g.addWidget(self.scan_workers, 3, 5)
-        self.scan_detect = QCheckBox("协议识别(抓取横幅)"); self.scan_detect.setChecked(True)
+        self.scan_detect = QCheckBox("协议识别(抓取横幅)")
+        self.scan_detect.setChecked(True)
         g.addWidget(self.scan_detect, 4, 1, 1, 2)
         self.scan_weak = QCheckBox("弱口令探测")
         self.scan_weak.setChecked(False)          # 默认关闭：默认只做端口/协议扫描
@@ -2481,22 +2594,35 @@ class MainWindow(QMainWindow):
         g.addWidget(self.weak_dict_btn, 4, 5)
 
         actions = QHBoxLayout()
-        self.scan_run = QPushButton("开始扫描"); self.scan_run.setObjectName("run"); self.scan_run.clicked.connect(self._start_scan)
-        self.scan_stop = QPushButton("停止"); self.scan_stop.setObjectName("stop"); self.scan_stop.setEnabled(False); self.scan_stop.clicked.connect(self._stop_scan)
-        self.scan_clear = QPushButton("清空结果"); self.scan_clear.clicked.connect(self._clear_scan)
-        self.fp_btn = QPushButton("指纹库…"); self.fp_btn.setObjectName("preset")
+        self.scan_run = QPushButton("开始扫描")
+        self.scan_run.setObjectName("run")
+        self.scan_run.clicked.connect(self._start_scan)
+        self.scan_stop = QPushButton("停止")
+        self.scan_stop.setObjectName("stop")
+        self.scan_stop.setEnabled(False)
+        self.scan_stop.clicked.connect(self._stop_scan)
+        self.scan_clear = QPushButton("清空结果")
+        self.scan_clear.clicked.connect(self._clear_scan)
+        self.fp_btn = QPushButton("指纹库…")
+        self.fp_btn.setObjectName("preset")
         self.fp_btn.setToolTip("查看内置服务指纹，勾选外挂 JSON 规则文件，或测试横幅匹配")
         self.fp_btn.clicked.connect(self._edit_fingerprints)
-        self.export_scan = QPushButton("导出结果"); self.export_scan.setObjectName("preset")
+        self.export_scan = QPushButton("导出结果")
+        self.export_scan.setObjectName("preset")
         self.export_scan.setToolTip("把当前扫描结果导出为 CSV / JSON 报告")
         self.export_scan.clicked.connect(self._export_scan)
         hint = QLabel("UDP 无连接：无响应端口标记为 open|filtered")
-        actions.addWidget(self.scan_run); actions.addWidget(self.scan_stop); actions.addWidget(self.scan_clear)
-        actions.addWidget(self.fp_btn); actions.addWidget(self.export_scan)
-        actions.addStretch(1); actions.addWidget(hint)
+        actions.addWidget(self.scan_run)
+        actions.addWidget(self.scan_stop)
+        actions.addWidget(self.scan_clear)
+        actions.addWidget(self.fp_btn)
+        actions.addWidget(self.export_scan)
+        actions.addStretch(1)
+        actions.addWidget(hint)
         g.addLayout(actions, 5, 0, 1, 6)
 
-        self.scan_bar = QProgressBar(); self.scan_bar.setVisible(False)
+        self.scan_bar = QProgressBar()
+        self.scan_bar.setVisible(False)
         g.addWidget(self.scan_bar, 6, 0, 1, 6)
         lay.addWidget(cfg)
 
@@ -2505,7 +2631,8 @@ class MainWindow(QMainWindow):
         self.scan_stats = QLabel("尚未执行扫描")
         self.scan_stats.setStyleSheet("padding:4px;")
         sl.addWidget(self.scan_stats)
-        self.scan_filter = QLineEdit(); self.scan_filter.setPlaceholderText("🔎 过滤端口/服务...")
+        self.scan_filter = QLineEdit()
+        self.scan_filter.setPlaceholderText("🔎 过滤端口/服务...")
         self.scan_filter.textChanged.connect(lambda: self._filter_table(self.scan_table, self.scan_filter.text(), SCAN_FILTER_COLS))
         sl.addWidget(self.scan_filter)
         self.scan_table = self._make_table(
@@ -2536,28 +2663,43 @@ class MainWindow(QMainWindow):
         g.addWidget(self.trace_target, 0, 1, 1, 5)
 
         g.addWidget(QLabel("最大跳数"), 1, 0)
-        self.trace_hops = QSpinBox(); self.trace_hops.setRange(1, 64); self.trace_hops.setValue(30)
+        self.trace_hops = QSpinBox()
+        self.trace_hops.setRange(1, 64)
+        self.trace_hops.setValue(30)
         g.addWidget(self.trace_hops, 1, 1)
         g.addWidget(QLabel("每跳超时(ms)"), 1, 2)
-        self.trace_timeout = QSpinBox(); self.trace_timeout.setRange(100, 5000)
-        self.trace_timeout.setSingleStep(100); self.trace_timeout.setValue(1000)
+        self.trace_timeout = QSpinBox()
+        self.trace_timeout.setRange(100, 5000)
+        self.trace_timeout.setSingleStep(100)
+        self.trace_timeout.setValue(1000)
         g.addWidget(self.trace_timeout, 1, 3)
         self.trace_resolve = QCheckBox("解析主机名(较慢)")
         g.addWidget(self.trace_resolve, 1, 4, 1, 2)
 
         actions = QHBoxLayout()
-        self.trace_run = QPushButton("开始跟踪"); self.trace_run.setObjectName("run"); self.trace_run.clicked.connect(self._start_trace)
-        self.trace_stop = QPushButton("停止"); self.trace_stop.setObjectName("stop"); self.trace_stop.setEnabled(False); self.trace_stop.clicked.connect(self._stop_trace)
-        self.trace_clear = QPushButton("清空结果"); self.trace_clear.clicked.connect(self._clear_trace)
+        self.trace_run = QPushButton("开始跟踪")
+        self.trace_run.setObjectName("run")
+        self.trace_run.clicked.connect(self._start_trace)
+        self.trace_stop = QPushButton("停止")
+        self.trace_stop.setObjectName("stop")
+        self.trace_stop.setEnabled(False)
+        self.trace_stop.clicked.connect(self._stop_trace)
+        self.trace_clear = QPushButton("清空结果")
+        self.trace_clear.clicked.connect(self._clear_trace)
         hint = QLabel("逐跳显示延迟与丢包 · 双击 IP 扫描端口")
-        actions.addWidget(self.trace_run); actions.addWidget(self.trace_stop); actions.addWidget(self.trace_clear)
-        self.export_trace = QPushButton("导出结果"); self.export_trace.setObjectName("preset")
+        actions.addWidget(self.trace_run)
+        actions.addWidget(self.trace_stop)
+        actions.addWidget(self.trace_clear)
+        self.export_trace = QPushButton("导出结果")
+        self.export_trace.setObjectName("preset")
         self.export_trace.clicked.connect(self._export_trace)
         actions.addWidget(self.export_trace)
-        actions.addStretch(1); actions.addWidget(hint)
+        actions.addStretch(1)
+        actions.addWidget(hint)
         g.addLayout(actions, 2, 0, 1, 6)
 
-        self.trace_bar = QProgressBar(); self.trace_bar.setVisible(False)
+        self.trace_bar = QProgressBar()
+        self.trace_bar.setVisible(False)
         g.addWidget(self.trace_bar, 3, 0, 1, 6)
         lay.addWidget(cfg)
 
@@ -2566,7 +2708,8 @@ class MainWindow(QMainWindow):
         self.trace_stats = QLabel("尚未执行路由跟踪")
         self.trace_stats.setStyleSheet("padding:4px;")
         sl.addWidget(self.trace_stats)
-        self.trace_filter = QLineEdit(); self.trace_filter.setPlaceholderText("🔎 过滤 IP/主机...")
+        self.trace_filter = QLineEdit()
+        self.trace_filter.setPlaceholderText("🔎 过滤 IP/主机...")
         self.trace_filter.textChanged.connect(lambda: self._filter_table(self.trace_table, self.trace_filter.text(), {1, 2}))
         sl.addWidget(self.trace_filter)
         self.trace_table = self._make_table(
@@ -2595,12 +2738,15 @@ class MainWindow(QMainWindow):
         g.addWidget(self.dig_domain, 0, 1, 1, 3)
 
         g.addWidget(QLabel("记录类型"), 0, 4)
-        self.dig_rtype = QComboBox(); self.dig_rtype.addItems(dig_tool.RECORD_TYPES)
+        self.dig_rtype = QComboBox()
+        self.dig_rtype.addItems(dig_tool.RECORD_TYPES)
         self.dig_rtype.setToolTip("支持 A / AAAA / CNAME / MX / TXT / NS / SOA / PTR / SRV")
         g.addWidget(self.dig_rtype, 0, 5)
         g.addWidget(QLabel("超时(秒)"), 0, 6)
-        self.dig_timeout = QDoubleSpinBox(); self.dig_timeout.setRange(0.5, 10.0)
-        self.dig_timeout.setSingleStep(0.5); self.dig_timeout.setValue(3.0)
+        self.dig_timeout = QDoubleSpinBox()
+        self.dig_timeout.setRange(0.5, 10.0)
+        self.dig_timeout.setSingleStep(0.5)
+        self.dig_timeout.setValue(3.0)
         g.addWidget(self.dig_timeout, 0, 7)
 
         g.addWidget(QLabel("DNS 服务器"), 1, 0)
@@ -2609,10 +2755,15 @@ class MainWindow(QMainWindow):
         g.addWidget(self.dig_server, 1, 1, 1, 3)
 
         actions = QHBoxLayout()
-        self.dig_run = QPushButton("开始查询"); self.dig_run.setObjectName("run"); self.dig_run.clicked.connect(self._start_dig)
-        self.dig_clear = QPushButton("清空结果"); self.dig_clear.clicked.connect(self._clear_dig)
-        actions.addWidget(self.dig_run); actions.addWidget(self.dig_clear)
-        self.export_dig = QPushButton("导出结果"); self.export_dig.setObjectName("preset")
+        self.dig_run = QPushButton("开始查询")
+        self.dig_run.setObjectName("run")
+        self.dig_run.clicked.connect(self._start_dig)
+        self.dig_clear = QPushButton("清空结果")
+        self.dig_clear.clicked.connect(self._clear_dig)
+        actions.addWidget(self.dig_run)
+        actions.addWidget(self.dig_clear)
+        self.export_dig = QPushButton("导出结果")
+        self.export_dig.setObjectName("preset")
         self.export_dig.clicked.connect(self._export_dig)
         actions.addWidget(self.export_dig)
         actions.addStretch(1)
@@ -2624,7 +2775,8 @@ class MainWindow(QMainWindow):
         self.dig_stats = QLabel("尚未执行 DNS 查询")
         self.dig_stats.setStyleSheet("padding:4px;")
         sl.addWidget(self.dig_stats)
-        self.dig_filter = QLineEdit(); self.dig_filter.setPlaceholderText("🔎 过滤名称/记录值...")
+        self.dig_filter = QLineEdit()
+        self.dig_filter.setPlaceholderText("🔎 过滤名称/记录值...")
         self.dig_filter.textChanged.connect(lambda: self._filter_table(self.dig_table, self.dig_filter.text(), {0, 1, 3}))
         sl.addWidget(self.dig_filter)
         self.dig_table = self._make_table(
@@ -2639,7 +2791,8 @@ class MainWindow(QMainWindow):
         detail_head = QHBoxLayout()
         detail_head.addWidget(QLabel("完整 DNS 报文会话（HEADER / QUESTION / ANSWER / AUTHORITY / ADDITIONAL）"))
         detail_head.addStretch(1)
-        self.dig_copy = QPushButton("复制详情"); self.dig_copy.setObjectName("copy_detail")
+        self.dig_copy = QPushButton("复制详情")
+        self.dig_copy.setObjectName("copy_detail")
         self.dig_copy.clicked.connect(self._copy_dig_detail)
         detail_head.addWidget(self.dig_copy)
         dl.addLayout(detail_head)
@@ -2679,11 +2832,14 @@ class MainWindow(QMainWindow):
         self.snmp_target.setPlaceholderText("例：192.168.188.1（交换机 / 路由器 / 打印机 / NAS）")
         g.addWidget(self._ping_picker_widget(self.snmp_target, "SNMP"), 0, 1, 1, 3)
         g.addWidget(QLabel("端口"), 0, 4)
-        self.snmp_port = QSpinBox(); self.snmp_port.setRange(1, 65535); self.snmp_port.setValue(161)
+        self.snmp_port = QSpinBox()
+        self.snmp_port.setRange(1, 65535)
+        self.snmp_port.setValue(161)
         g.addWidget(self.snmp_port, 0, 5)
         g.addWidget(QLabel("版本"), 0, 6)
         self.snmp_version = QComboBox()
-        self.snmp_version.addItem("v2c", "2c"); self.snmp_version.addItem("v1", "1")
+        self.snmp_version.addItem("v2c", "2c")
+        self.snmp_version.addItem("v1", "1")
         self.snmp_version.addItem("v3", "3")
         g.addWidget(self.snmp_version, 0, 7)
 
@@ -2692,12 +2848,16 @@ class MainWindow(QMainWindow):
         self.snmp_community.setPlaceholderText("只读社区名，区分大小写")
         g.addWidget(self.snmp_community, 1, 1, 1, 3)
         g.addWidget(QLabel("最大行数"), 1, 4)
-        self.snmp_maxrows = QSpinBox(); self.snmp_maxrows.setRange(10, 200000)
-        self.snmp_maxrows.setSingleStep(500); self.snmp_maxrows.setValue(2000)
+        self.snmp_maxrows = QSpinBox()
+        self.snmp_maxrows.setRange(10, 200000)
+        self.snmp_maxrows.setSingleStep(500)
+        self.snmp_maxrows.setValue(2000)
         g.addWidget(self.snmp_maxrows, 1, 5)
         g.addWidget(QLabel("超时(秒)"), 1, 6)
-        self.snmp_timeout = QDoubleSpinBox(); self.snmp_timeout.setRange(0.3, 10.0)
-        self.snmp_timeout.setSingleStep(0.5); self.snmp_timeout.setValue(1.5)
+        self.snmp_timeout = QDoubleSpinBox()
+        self.snmp_timeout.setRange(0.3, 10.0)
+        self.snmp_timeout.setSingleStep(0.5)
+        self.snmp_timeout.setValue(1.5)
         g.addWidget(self.snmp_timeout, 1, 7)
 
         g.addWidget(QLabel("起始 OID"), 2, 0)
@@ -2711,7 +2871,9 @@ class MainWindow(QMainWindow):
         self.snmp_oid.setCurrentIndex(0)
         g.addWidget(self.snmp_oid, 2, 1, 1, 3)
         g.addWidget(QLabel("重试"), 2, 4)
-        self.snmp_retries = QSpinBox(); self.snmp_retries.setRange(0, 5); self.snmp_retries.setValue(1)
+        self.snmp_retries = QSpinBox()
+        self.snmp_retries.setRange(0, 5)
+        self.snmp_retries.setValue(1)
         g.addWidget(self.snmp_retries, 2, 5)
 
         # ---- OID 名称扩展：导入 MIB / 自定义映射 ----
@@ -2778,23 +2940,33 @@ class MainWindow(QMainWindow):
         g.addWidget(self.snmp_v3_box, 3, 0, 1, 8)
 
         actions = QHBoxLayout()
-        self.snmp_run = QPushButton("开始查询"); self.snmp_run.setObjectName("run")
+        self.snmp_run = QPushButton("开始查询")
+        self.snmp_run.setObjectName("run")
         self.snmp_run.clicked.connect(self._start_snmp)
-        self.snmp_stop = QPushButton("停止"); self.snmp_stop.setObjectName("stop")
-        self.snmp_stop.setEnabled(False); self.snmp_stop.clicked.connect(self._stop_snmp)
-        self.snmp_clear = QPushButton("清空结果"); self.snmp_clear.clicked.connect(self._clear_snmp)
-        self.snmp_copy = QPushButton("复制结果"); self.snmp_copy.setObjectName("copy_detail")
+        self.snmp_stop = QPushButton("停止")
+        self.snmp_stop.setObjectName("stop")
+        self.snmp_stop.setEnabled(False)
+        self.snmp_stop.clicked.connect(self._stop_snmp)
+        self.snmp_clear = QPushButton("清空结果")
+        self.snmp_clear.clicked.connect(self._clear_snmp)
+        self.snmp_copy = QPushButton("复制结果")
+        self.snmp_copy.setObjectName("copy_detail")
         self.snmp_copy.clicked.connect(self._copy_snmp)
         hint = QLabel("支持 v1 / v2c / v3 · 起始 OID 可直接填对象名 · 双击结果行可设为起始 OID")
-        actions.addWidget(self.snmp_run); actions.addWidget(self.snmp_stop)
-        actions.addWidget(self.snmp_clear); actions.addWidget(self.snmp_copy)
-        self.export_snmp = QPushButton("导出结果"); self.export_snmp.setObjectName("preset")
+        actions.addWidget(self.snmp_run)
+        actions.addWidget(self.snmp_stop)
+        actions.addWidget(self.snmp_clear)
+        actions.addWidget(self.snmp_copy)
+        self.export_snmp = QPushButton("导出结果")
+        self.export_snmp.setObjectName("preset")
         self.export_snmp.clicked.connect(self._export_snmp)
         actions.addWidget(self.export_snmp)
-        actions.addStretch(1); actions.addWidget(hint)
+        actions.addStretch(1)
+        actions.addWidget(hint)
         g.addLayout(actions, 4, 0, 1, 8)
 
-        self.snmp_bar = QProgressBar(); self.snmp_bar.setVisible(False)
+        self.snmp_bar = QProgressBar()
+        self.snmp_bar.setVisible(False)
         g.addWidget(self.snmp_bar, 5, 0, 1, 8)
         lay.addWidget(cfg)
 
@@ -2864,7 +3036,8 @@ class MainWindow(QMainWindow):
         self.wmi_preset.setMinimumContentsLength(18)
         self.wmi_preset.currentIndexChanged.connect(self._wmi_preset_picked)
         g.addWidget(self.wmi_preset, 1, 1, 1, 3)
-        self.wmi_lib_btn = QPushButton("预设库…"); self.wmi_lib_btn.setObjectName("preset")
+        self.wmi_lib_btn = QPushButton("预设库…")
+        self.wmi_lib_btn.setObjectName("preset")
         self.wmi_lib_btn.setToolTip("管理内置 WMI 预设与外挂 JSON 规则")
         self.wmi_lib_btn.clicked.connect(self._open_wmi_presets)
         g.addWidget(self.wmi_lib_btn, 1, 4)
@@ -2901,17 +3074,22 @@ class MainWindow(QMainWindow):
             self.wmi_ns.setText(self.wmi_presets.items[0]["namespace"])
 
         actions = QHBoxLayout()
-        self.wmi_run = QPushButton("执行查询"); self.wmi_run.setObjectName("run")
+        self.wmi_run = QPushButton("执行查询")
+        self.wmi_run.setObjectName("run")
         self.wmi_run.clicked.connect(self._start_wmi)
         actions.addWidget(self.wmi_run)
-        self.wmi_clear = QPushButton("清空结果"); self.wmi_clear.setObjectName("preset")
+        self.wmi_clear = QPushButton("清空结果")
+        self.wmi_clear.setObjectName("preset")
         self.wmi_clear.clicked.connect(self._clear_wmi)
         actions.addWidget(self.wmi_clear)
         g.addWidget(QLabel("超时(秒)"), 5, 0)
-        self.wmi_timeout = QSpinBox(); self.wmi_timeout.setRange(3, 120); self.wmi_timeout.setValue(20)
+        self.wmi_timeout = QSpinBox()
+        self.wmi_timeout.setRange(3, 120)
+        self.wmi_timeout.setValue(20)
         self.wmi_timeout.setFixedWidth(80)
         actions.addWidget(self.wmi_timeout)
-        self.export_wmi = QPushButton("导出结果"); self.export_wmi.setObjectName("preset")
+        self.export_wmi = QPushButton("导出结果")
+        self.export_wmi.setObjectName("preset")
         self.export_wmi.clicked.connect(self._export_wmi)
         actions.addWidget(self.export_wmi)
         actions.addStretch(1)
@@ -2925,7 +3103,8 @@ class MainWindow(QMainWindow):
         self.wmi_stats.setStyleSheet("padding:4px;")
         self.wmi_stats.setTextInteractionFlags(Qt.TextSelectableByMouse)
         sl.addWidget(self.wmi_stats)
-        self.wmi_filter = QLineEdit(); self.wmi_filter.setPlaceholderText("🔎 过滤结果...")
+        self.wmi_filter = QLineEdit()
+        self.wmi_filter.setPlaceholderText("🔎 过滤结果...")
         self.wmi_filter.textChanged.connect(self._filter_wmi)
         sl.addWidget(self.wmi_filter)
         self.wmi_table = self._make_table(["#"], [60], sortable=True)
@@ -2963,32 +3142,43 @@ class MainWindow(QMainWindow):
         self.syslog_nic_btn.clicked.connect(self._refresh_syslog_nics)
         g.addWidget(self.syslog_nic_btn, 0, 3)
         g.addWidget(QLabel("端口"), 0, 4)
-        self.syslog_port = QSpinBox(); self.syslog_port.setRange(1, 65535)
+        self.syslog_port = QSpinBox()
+        self.syslog_port.setRange(1, 65535)
         self.syslog_port.setValue(1514)
         g.addWidget(self.syslog_port, 0, 5)
         g.addWidget(QLabel("协议"), 0, 6)
-        self.syslog_proto = QComboBox(); self.syslog_proto.addItems(["udp", "tcp"])
+        self.syslog_proto = QComboBox()
+        self.syslog_proto.addItems(["udp", "tcp"])
         g.addWidget(self.syslog_proto, 0, 7)
         g.addWidget(QLabel("保留天数"), 0, 8)
-        self.syslog_retention = QSpinBox(); self.syslog_retention.setRange(1, 365)
+        self.syslog_retention = QSpinBox()
+        self.syslog_retention.setRange(1, 365)
         self.syslog_retention.setValue(14)
         g.addWidget(self.syslog_retention, 0, 9)
 
         actions = QHBoxLayout()
-        self.syslog_start = QPushButton("启动服务"); self.syslog_start.setObjectName("run")
+        self.syslog_start = QPushButton("启动服务")
+        self.syslog_start.setObjectName("run")
         self.syslog_start.clicked.connect(self._syslog_start)
-        self.syslog_stop = QPushButton("停止服务"); self.syslog_stop.setObjectName("stop")
-        self.syslog_stop.setEnabled(False); self.syslog_stop.clicked.connect(self._syslog_stop)
-        self.syslog_test = QPushButton("发送测试日志"); self.syslog_test.setObjectName("preset")
+        self.syslog_stop = QPushButton("停止服务")
+        self.syslog_stop.setObjectName("stop")
+        self.syslog_stop.setEnabled(False)
+        self.syslog_stop.clicked.connect(self._syslog_stop)
+        self.syslog_test = QPushButton("发送测试日志")
+        self.syslog_test.setObjectName("preset")
         self.syslog_test.clicked.connect(self._syslog_send_test)
-        self.syslog_rules_btn = QPushButton("规则库…"); self.syslog_rules_btn.setObjectName("preset")
+        self.syslog_rules_btn = QPushButton("规则库…")
+        self.syslog_rules_btn.setObjectName("preset")
         self.syslog_rules_btn.clicked.connect(self._open_syslog_rules)
-        self.syslog_prune = QPushButton("清理旧日志"); self.syslog_prune.setObjectName("preset")
+        self.syslog_prune = QPushButton("清理旧日志")
+        self.syslog_prune.setObjectName("preset")
         self.syslog_prune.clicked.connect(self._syslog_prune)
-        self.syslog_history_btn = QPushButton("历史查询…"); self.syslog_history_btn.setObjectName("preset")
+        self.syslog_history_btn = QPushButton("历史查询…")
+        self.syslog_history_btn.setObjectName("preset")
         self.syslog_history_btn.setToolTip("查询 SQLite 全部分片或文件归档中的历史日志")
         self.syslog_history_btn.clicked.connect(self._open_syslog_history)
-        self.syslog_storage_btn = QPushButton("存储设置…"); self.syslog_storage_btn.setObjectName("preset")
+        self.syslog_storage_btn = QPushButton("存储设置…")
+        self.syslog_storage_btn.setObjectName("preset")
         self.syslog_storage_btn.setToolTip("自定义存储位置、按来源文件归档，或写入外部数据库")
         self.syslog_storage_btn.clicked.connect(self._open_syslog_storage)
         for b in (self.syslog_start, self.syslog_stop, self.syslog_test,
@@ -3011,7 +3201,8 @@ class MainWindow(QMainWindow):
         split = QSplitter(Qt.Horizontal)
         logs = QGroupBox("日志（实时接收）")
         ll = QVBoxLayout(logs)
-        self.syslog_filter = QLineEdit(); self.syslog_filter.setPlaceholderText("🔎 过滤设备 / 级别 / 分类 / 内容...")
+        self.syslog_filter = QLineEdit()
+        self.syslog_filter.setPlaceholderText("🔎 过滤设备 / 级别 / 分类 / 内容...")
         self.syslog_filter.textChanged.connect(self._filter_syslog)
         ll.addWidget(self.syslog_filter)
         self.syslog_table = self._make_table(
@@ -3028,14 +3219,20 @@ class MainWindow(QMainWindow):
             [150, 130, 120, 60, 60, 300], stretch_col=5, sortable=False)
         self.syslog_alert_table.setSortingEnabled(False)
         al.addWidget(self.syslog_alert_table)
-        self.export_syslog = QPushButton("导出日志"); self.export_syslog.setObjectName("preset")
+        self.export_syslog = QPushButton("导出日志")
+        self.export_syslog.setObjectName("preset")
         self.export_syslog.clicked.connect(self._export_syslog)
-        self.export_alerts = QPushButton("导出预警"); self.export_alerts.setObjectName("preset")
+        self.export_alerts = QPushButton("导出预警")
+        self.export_alerts.setObjectName("preset")
         self.export_alerts.clicked.connect(self._export_syslog_alerts)
-        bar = QHBoxLayout(); bar.addWidget(self.export_syslog); bar.addWidget(self.export_alerts)
-        bar.addStretch(1); al.addLayout(bar)
+        bar = QHBoxLayout()
+        bar.addWidget(self.export_syslog)
+        bar.addWidget(self.export_alerts)
+        bar.addStretch(1)
+        al.addLayout(bar)
         split.addWidget(alerts)
-        split.setStretchFactor(0, 3); split.setStretchFactor(1, 2)
+        split.setStretchFactor(0, 3)
+        split.setStretchFactor(1, 2)
         lay.addWidget(split, 1)
         self.syslog_page = page     # 供页签切换时判断是否首次进入
         return page
@@ -3181,9 +3378,11 @@ class MainWindow(QMainWindow):
             # 直接不探测，省一批注定超时的目标（/24 由 256 个变 254 个）
             hosts = expand_targets(self.ping_targets.text(), skip_net_bcast=True)
         except TargetParseError as exc:
-            QMessageBox.warning(self, "输入错误", str(exc)); return
+            QMessageBox.warning(self, "输入错误", str(exc))
+            return
         if not hosts:
-            QMessageBox.warning(self, "输入错误", "未解析到任何目标"); return
+            QMessageBox.warning(self, "输入错误", "未解析到任何目标")
+            return
         # 上一轮的识别线程若还在跑，先等它收尾，否则它会把旧结果回填进新表格
         prev = getattr(self, "identify_worker", None)
         if prev is not None and prev.isRunning():
@@ -3192,7 +3391,8 @@ class MainWindow(QMainWindow):
         self.ping_results.clear()
         self.ping_table.setRowCount(0)
         self.ping_stats.setText(i18n.F("正在 Ping {} 个目标...", len(hosts)))
-        self.ping_bar.setValue(0); self.ping_bar.setVisible(True)
+        self.ping_bar.setValue(0)
+        self.ping_bar.setVisible(True)
         self._set_running("ping", True)
         w = PingWorker(hosts, self.ping_count.value(), self.ping_timeout.value(),
                        self.ping_workers.value(), PING_ENGINE)
@@ -3537,9 +3737,11 @@ class MainWindow(QMainWindow):
             hosts = expand_targets(self.scan_targets.text())
             ports = expand_ports(self.scan_ports.text())
         except TargetParseError as exc:
-            QMessageBox.warning(self, "输入错误", str(exc)); return
+            QMessageBox.warning(self, "输入错误", str(exc))
+            return
         if not hosts or not ports:
-            QMessageBox.warning(self, "输入错误", "目标或端口为空"); return
+            QMessageBox.warning(self, "输入错误", "目标或端口为空")
+            return
         task_count = len(hosts) * len(ports)
         if task_count > SCAN_CONFIRM_THRESHOLD:
             ok = QMessageBox.question(
@@ -3603,7 +3805,8 @@ class MainWindow(QMainWindow):
         self.scan_stats.setText(
             i18n.F("正在扫描 {} 主机 × {} 端口 = {} 项{}...",
                    len(hosts), len(ports), len(hosts) * len(ports), tip))
-        self.scan_bar.setValue(0); self.scan_bar.setVisible(True)
+        self.scan_bar.setValue(0)
+        self.scan_bar.setVisible(True)
         self._set_running("scan", True)
         w = ScanWorker(hosts, ports, self.scan_proto.currentText(), self.scan_timeout.value(),
                        self.scan_workers.value(), self.scan_detect.isChecked(),
@@ -3885,7 +4088,9 @@ class MainWindow(QMainWindow):
         self._replay_filter(self.wmi_table, self.wmi_filter, set(range(len(cols))))
 
     def _clear_wmi(self):
-        self.wmi_table.clear(); self.wmi_table.setRowCount(0); self.wmi_table.setColumnCount(1)
+        self.wmi_table.clear()
+        self.wmi_table.setRowCount(0)
+        self.wmi_table.setColumnCount(1)
         self.wmi_table.setHorizontalHeaderLabels(["#"])
         # 空态恢复成单列铺满（自适应列宽会把 stretch 关掉）
         self.wmi_table.horizontalHeader().setStretchLastSection(True)
@@ -4050,7 +4255,7 @@ class MainWindow(QMainWindow):
             try:
                 old.close()
             except Exception:
-                pass
+                LOG.debug("exception ignored", exc_info=True)
         self.syslog_store = store
         self.syslog_storage_cfg = cfg
         if hasattr(self, "syslog_retention"):
@@ -4138,7 +4343,8 @@ class MainWindow(QMainWindow):
             n = syslog_engine.send_test(
                 self.syslog_port.value(), target, self.syslog_proto.currentText(), count=6)
         except Exception as exc:
-            QMessageBox.warning(self, "发送失败", str(exc)); return
+            QMessageBox.warning(self, "发送失败", str(exc))
+            return
         QMessageBox.information(self, i18n.T("测试日志已发送"),
                                 i18n.T("已向 {}:{} 发送 {} 条测试日志。").format(
                                     target, self.syslog_port.value(), n))
@@ -4147,7 +4353,8 @@ class MainWindow(QMainWindow):
         try:
             n = self.syslog_store.prune()
         except Exception as exc:
-            QMessageBox.warning(self, "清理失败", str(exc)); return
+            QMessageBox.warning(self, "清理失败", str(exc))
+            return
         QMessageBox.information(self, i18n.T("清理完成"), i18n.T("已删除 {} 条过期日志。").format(n))
 
     def _open_syslog_history(self):
@@ -4171,7 +4378,7 @@ class MainWindow(QMainWindow):
             try:
                 self.syslog_store.add_events(classified)
             except Exception:
-                pass                            # 存储失败不影响实时显示
+                LOG.debug("exception ignored", exc_info=True)                            # 存储失败不影响实时显示
             self._append_syslog_rows(classified)
         if alerts:
             self._append_alert_rows(alerts)
@@ -4335,7 +4542,8 @@ class MainWindow(QMainWindow):
             return
         target = self.trace_target.text().strip()
         if not target:
-            QMessageBox.warning(self, "输入错误", "请输入目标主机或 IP"); return
+            QMessageBox.warning(self, "输入错误", "请输入目标主机或 IP")
+            return
         self.trace_table.setRowCount(0)
         self.trace_table.setSortingEnabled(False)
         self.trace_stats.setText(i18n.F("正在跟踪到 {} 的路由...", target))
@@ -4359,7 +4567,8 @@ class MainWindow(QMainWindow):
 
     def _append_trace_row(self, h):
         t = self.trace_table
-        row = t.rowCount(); t.insertRow(row)
+        row = t.rowCount()
+        t.insertRow(row)
         hop_item = QTableWidgetItem(str(h.get("hop", "")))
         hop_item.setTextAlignment(Qt.AlignCenter)
         t.setItem(row, 0, hop_item)
@@ -4414,7 +4623,8 @@ class MainWindow(QMainWindow):
             return
         domain = self.dig_domain.text().strip()
         if not domain:
-            QMessageBox.warning(self, "输入错误", "请输入域名或 IP"); return
+            QMessageBox.warning(self, "输入错误", "请输入域名或 IP")
+            return
         self.dig_table.setRowCount(0)
         self.dig_table.setSortingEnabled(False)
         self.dig_detail.clear()
@@ -4469,7 +4679,8 @@ class MainWindow(QMainWindow):
 
     def _append_dig_row(self, r):
         t = self.dig_table
-        row = t.rowCount(); t.insertRow(row)
+        row = t.rowCount()
+        t.insertRow(row)
         name = QTableWidgetItem(r.get("name", ""))
         name.setTextAlignment(Qt.AlignLeft | Qt.AlignVCenter)
         t.setItem(row, 0, name)
@@ -4540,7 +4751,8 @@ class MainWindow(QMainWindow):
             return
         target = self.snmp_target.text().strip()
         if not target:
-            QMessageBox.warning(self, "输入错误", "请输入 SNMP 目标主机或 IP"); return
+            QMessageBox.warning(self, "输入错误", "请输入 SNMP 目标主机或 IP")
+            return
         oid = self._resolve_snmp_oid()
         if not re.fullmatch(r"\d+(\.\d+)+", oid):
             QMessageBox.warning(self, "输入错误",
@@ -4568,7 +4780,8 @@ class MainWindow(QMainWindow):
                 QMessageBox.warning(self, "输入错误", str(exc))
                 return
         elif not community:
-            QMessageBox.warning(self, "输入错误", "请输入 community（只读社区名）"); return
+            QMessageBox.warning(self, "输入错误", "请输入 community（只读社区名）")
+            return
 
         self.snmp_feed.reset()
         self.snmp_table.setRowCount(0)
@@ -4825,7 +5038,8 @@ class MainWindow(QMainWindow):
         try:
             nets = local_networks()
         except Exception as exc:
-            self.net_hint.setText(i18n.T("识别失败")); return
+            self.net_hint.setText(i18n.T("识别失败"))
+            return
         self.net_select.clear()
         # 这两处在按钮回调里动态生成：不走 T() 的话，切到英文后
         # 再点一次「识别本机网卡」就会把中文塞回去（重翻译只发生在切换瞬间）
@@ -4986,7 +5200,8 @@ class MainWindow(QMainWindow):
             for c in cols:
                 item = table.item(row, c)
                 if item and q in item.text().lower():
-                    show = True; break
+                    show = True
+                    break
             table.setRowHidden(row, not show)
 
 
@@ -5057,7 +5272,7 @@ def _apply_titlebar_color(win, palette=None) -> None:
                 dwm.DwmSetWindowAttribute(ctypes.c_void_p(hwnd), attr,
                                           ctypes.byref(raw), ctypes.sizeof(raw))
     except Exception:
-        pass
+        LOG.debug("exception ignored", exc_info=True)
 
 
 def _refresh_titlebars(palette=None) -> None:
@@ -5086,7 +5301,7 @@ class TitleBarTint(QObject):
                     _apply_titlebar_color(obj)
                     QTimer.singleShot(0, lambda w=obj: _tint_quietly(w))
             except RuntimeError:
-                pass
+                LOG.debug("exception ignored", exc_info=True)
         return False
 
 
@@ -5095,7 +5310,7 @@ def _tint_quietly(win) -> None:
     try:
         _apply_titlebar_color(win)
     except RuntimeError:
-        pass
+        LOG.debug("exception ignored", exc_info=True)
 
 
 def ensure_titlebar_tint(app=None) -> None:
@@ -5183,7 +5398,7 @@ def main():
     try:
         app.styleHints().colorSchemeChanged.connect(lambda _scheme: win._poll_system_theme())
     except AttributeError:
-        pass
+        LOG.debug("exception ignored", exc_info=True)
     win.show()
     sys.exit(app.exec())
 

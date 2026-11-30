@@ -572,9 +572,15 @@ class _Session:
         tag, s, e = _read_tlv(data, pos)
         pdu_tag = tag
         pos = s
-        tag, s, e = _read_tlv(data, pos); request_id = _dec_int(data[s:e]); pos = e
-        tag, s, e = _read_tlv(data, pos); err_status = _dec_int(data[s:e]); pos = e
-        tag, s, e = _read_tlv(data, pos); err_index = _dec_int(data[s:e]); pos = e
+        tag, s, e = _read_tlv(data, pos)
+        request_id = _dec_int(data[s:e])
+        pos = e
+        tag, s, e = _read_tlv(data, pos)
+        err_status = _dec_int(data[s:e])
+        pos = e
+        tag, s, e = _read_tlv(data, pos)
+        err_index = _dec_int(data[s:e])
+        pos = e
         tag, s, e = _read_tlv(data, pos)
         if tag != T_SEQUENCE:
             raise SnmpError("响应缺少变体绑定列表")
@@ -599,8 +605,12 @@ class _Session:
         if tag != T_SEQUENCE:
             raise SnmpError("响应不是 SNMP 报文")
         pos = start
-        tag, s, e = _read_tlv(data, pos); version = _dec_int(data[s:e]); pos = e
-        tag, s, e = _read_tlv(data, pos); community = _to_text(data[s:e])[0]; pos = e
+        tag, s, e = _read_tlv(data, pos)
+        version = _dec_int(data[s:e])
+        pos = e
+        tag, s, e = _read_tlv(data, pos)
+        community = _to_text(data[s:e])[0]
+        pos = e
         msg = self._parse_pdu(data, pos)
         msg["version"] = version
         msg["community"] = community
@@ -613,12 +623,24 @@ class _Session:
         if tag != T_SEQUENCE:
             raise SnmpError("SNMPv3 安全参数格式不正确")
         p = start
-        tag, s, e = _read_tlv(raw, p); engine_id = raw[s:e]; p = e
-        tag, s, e = _read_tlv(raw, p); boots = _dec_int(raw[s:e]); p = e
-        tag, s, e = _read_tlv(raw, p); etime = _dec_int(raw[s:e]); p = e
-        tag, s, e = _read_tlv(raw, p); user = raw[s:e].decode("utf-8", "replace"); p = e
-        tag, s, e = _read_tlv(raw, p); auth_params = raw[s:e]; p = e
-        tag, s, e = _read_tlv(raw, p); priv_params = raw[s:e]; p = e
+        tag, s, e = _read_tlv(raw, p)
+        engine_id = raw[s:e]
+        p = e
+        tag, s, e = _read_tlv(raw, p)
+        boots = _dec_int(raw[s:e])
+        p = e
+        tag, s, e = _read_tlv(raw, p)
+        etime = _dec_int(raw[s:e])
+        p = e
+        tag, s, e = _read_tlv(raw, p)
+        user = raw[s:e].decode("utf-8", "replace")
+        p = e
+        tag, s, e = _read_tlv(raw, p)
+        auth_params = raw[s:e]
+        p = e
+        tag, s, e = _read_tlv(raw, p)
+        priv_params = raw[s:e]
+        p = e
         return {"engine_id": engine_id, "boots": max(0, boots), "time": max(0, etime),
                 "user": user, "auth_params": auth_params, "priv_params": priv_params}
 
@@ -627,13 +649,16 @@ class _Session:
         """定位 msgAuthenticationParameters 的内容偏移（用于计算 / 校验 HMAC）。"""
         tag, start, _end = _read_tlv(packet, 0)
         pos = start
-        tag, s, e = _read_tlv(packet, pos); pos = e            # msgVersion
-        tag, s, e = _read_tlv(packet, pos); pos = e            # msgGlobalData
+        tag, s, e = _read_tlv(packet, pos)
+        pos = e            # msgVersion
+        tag, s, e = _read_tlv(packet, pos)
+        pos = e            # msgGlobalData
         tag, us, ue = _read_tlv(packet, pos)                   # msgSecurityParameters
         tag, ss, se = _read_tlv(packet, us)
         q = ss
         for _ in range(4):                                     # engineID / boots / time / user
-            tag, s, e = _read_tlv(packet, q); q = e
+            tag, s, e = _read_tlv(packet, q)
+            q = e
         tag, s, e = _read_tlv(packet, q)                       # authentication parameters
         return s
 
@@ -741,12 +766,16 @@ class _Session:
         if tag != T_SEQUENCE:
             raise SnmpError("SNMPv3 报文缺少头部")
         hp = hs
-        tag, s, e = _read_tlv(data, hp); msg_id = _dec_int(data[s:e]); hp = e
-        tag, s, e = _read_tlv(data, hp); hp = e                       # msgMaxSize
+        tag, s, e = _read_tlv(data, hp)
+        msg_id = _dec_int(data[s:e])
+        hp = e
+        tag, s, e = _read_tlv(data, hp)
+        hp = e                       # msgMaxSize
         tag, s, e = _read_tlv(data, hp)
         flags = data[s] if e > s else 0
         hp = e
-        tag, s, e = _read_tlv(data, hp); hp = e                       # msgSecurityModel
+        tag, s, e = _read_tlv(data, hp)
+        hp = e                       # msgSecurityModel
         pos = he
         tag, s, e = _read_tlv(data, pos)
         if tag != T_OCTET_STRING:
@@ -778,8 +807,10 @@ class _Session:
         if tag != T_SEQUENCE:
             raise SnmpError("scopedPDU 格式不正确")
         p = ss
-        tag, cs, ce = _read_tlv(payload, p); p = ce                   # contextEngineID
-        tag, cs, ce = _read_tlv(payload, p); p = ce                   # contextName
+        tag, cs, ce = _read_tlv(payload, p)
+        p = ce                   # contextEngineID
+        tag, cs, ce = _read_tlv(payload, p)
+        p = ce                   # contextName
         msg = self._parse_pdu(payload, p)
         msg["msg_id"] = msg_id
         msg["flags"] = flags

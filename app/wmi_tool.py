@@ -303,7 +303,7 @@ def validate_file(path: str) -> tuple[bool, str]:
     try:
         data = _read_json(path)
         items = _parse_presets(data)
-    except (OSError, ValueError, json.JSONDecodeError) as exc:
+    except (OSError, ValueError) as exc:
         return False, str(exc)
     if not items:
         return False, "文件里没有可用的预设（presets 为空或字段不完整）"
@@ -335,7 +335,7 @@ def load_presets(paths: Optional[list[str]] = None) -> PresetSet:
         try:
             data = _read_json(path)
             extra = _parse_presets(data)
-        except (OSError, ValueError, json.JSONDecodeError) as exc:
+        except (OSError, ValueError) as exc:
             errors.append(f"{Path(path).name}：{exc}")
             continue
         for preset in extra:

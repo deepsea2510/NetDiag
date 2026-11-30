@@ -711,7 +711,7 @@ class _Conn:
             return False
         try:
             chunk = self.sock.recv(4096)
-        except (socket.timeout, TimeoutError, OSError):
+        except OSError:
             return False
         if not chunk:
             return False
@@ -934,7 +934,7 @@ def check_smtp(host, port, creds, timeout, deadline, tls: Optional[bool] = None)
     use_tls = tls if tls is not None else port == 465
     try:
         c = _Conn(host, port, timeout, tls=use_tls)
-    except (OSError, ssl.SSLError) as exc:
+    except OSError as exc:
         res.status, res.detail = "error", _short(str(exc))
         return res
     try:
@@ -968,7 +968,7 @@ def check_smtp(host, port, creds, timeout, deadline, tls: Optional[bool] = None)
                 break
         res.status, res.detail, res.tried = _classify(tried, len(creds))
         return res
-    except (OSError, ssl.SSLError) as exc:
+    except OSError as exc:
         res.status, res.detail = "error", _short(str(exc))
         return res
     finally:
@@ -1028,7 +1028,7 @@ class _WebSession:
                 headers: Optional[dict[str, str]] = None, auth: Optional[str] = None):
         try:
             c = _Conn(self.host, self.port, self.timeout, tls=self.tls)
-        except (OSError, ssl.SSLError) as exc:
+        except OSError as exc:
             self.last_error = _short(str(exc))
             return 0, {}, b""
         try:
@@ -1338,7 +1338,7 @@ def check_web(host, port, creds, timeout, deadline, tls: Optional[bool] = None,
         else:
             res.status, res.detail = "skip", f"HTTP {status}，未发现登录表单"
         return res
-    except (OSError, ssl.SSLError) as exc:
+    except OSError as exc:
         res.status, res.detail = "error", _short(str(exc))
         return res
 
@@ -1352,7 +1352,7 @@ def check_elasticsearch(host, port, creds, timeout, deadline) -> WeakResult:
     res = WeakResult(host, port, "elasticsearch")
     try:
         c = _Conn(host, port, timeout, tls=port in (9243,))
-    except (OSError, ssl.SSLError) as exc:
+    except OSError as exc:
         res.status, res.detail = "error", _short(str(exc))
         return res
     try:
@@ -1365,7 +1365,7 @@ def check_elasticsearch(host, port, creds, timeout, deadline) -> WeakResult:
             return check_http(host, port, creds, timeout, deadline, tls=False)
         res.status, res.detail = "skip", f"HTTP {status}"
         return res
-    except (OSError, ssl.SSLError) as exc:
+    except OSError as exc:
         res.status, res.detail = "error", _short(str(exc))
         return res
     finally:
@@ -1918,7 +1918,7 @@ def _port_open(host: str, port: int, timeout: float) -> bool:
     try:
         with socket.create_connection((host, port), timeout=timeout):
             return True
-    except (OSError, socket.timeout):
+    except OSError:
         return False
 
 

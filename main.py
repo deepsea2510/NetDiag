@@ -6,6 +6,8 @@
 from __future__ import annotations
 
 import sys
+import logging
+LOG = logging.getLogger(__name__)
 import socket
 import threading
 import time
@@ -27,7 +29,7 @@ def _setup_frozen_logging() -> None:
         sys.stdout = log_file
         sys.stderr = log_file
     except Exception:
-        pass
+        LOG.debug("exception ignored", exc_info=True)
 
 
 _setup_frozen_logging()
@@ -46,8 +48,8 @@ def start_server(port: int) -> None:
 
 
 def run_cli(port: int) -> None:
-    print(f"\n  NetDiag 服务已启动: http://127.0.0.1:{port}")
-    print("  按 Ctrl+C 停止\n")
+    LOG.info(f"\n  NetDiag 服务已启动: http://127.0.0.1:{port}")
+    LOG.info("  按 Ctrl+C 停止\n")
     start_server(port)
 
 

@@ -9,6 +9,9 @@
 from __future__ import annotations
 
 import html
+import logging
+logging.basicConfig(level=logging.INFO, format="%(message)s")
+LOG = logging.getLogger(__name__)
 import re
 import sys
 
@@ -317,7 +320,7 @@ def build(md: str, title: str) -> str:
 
 def main(argv: list[str]) -> int:
     if len(argv) < 3:
-        print("用法: python tools/md2html.py <input.md> <output.html> [标题]")
+        LOG.info("用法: python tools/md2html.py <input.md> <output.html> [标题]")
         return 2
     src, dst = argv[1], argv[2]
     with open(src, "r", encoding="utf-8") as fh:
@@ -326,7 +329,7 @@ def main(argv: list[str]) -> int:
     html_doc = build(md, title)
     with open(dst, "w", encoding="utf-8") as fh:
         fh.write(html_doc)
-    print(f"已生成 {dst}（{len(html_doc)} 字符）")
+    LOG.info(f"已生成 {dst}（{len(html_doc)} 字符）")
     return 0
 
 

@@ -14,6 +14,8 @@
 本模块不依赖 Qt。
 """
 from __future__ import annotations
+import logging
+LOG = logging.getLogger(__name__)
 
 import base64
 import datetime as dt
@@ -227,7 +229,7 @@ def save_config(cfg: dict, path: str | None = None) -> bool:
         try:
             os.unlink(tmp)  # type: ignore[name-defined]
         except Exception:
-            pass
+            LOG.debug("exception ignored", exc_info=True)
         return False
 
 
@@ -858,7 +860,7 @@ class DatabaseSink:
                     try:
                         self.conn.close()
                     except Exception:
-                        pass
+                        LOG.debug("exception ignored", exc_info=True)
                     try:
                         self._connect()
                         self._init_table()
@@ -951,7 +953,7 @@ class DatabaseSink:
                 for row in cur.fetchall():
                     target[str(row[0])] = int(row[1])
             except Exception:
-                pass
+                LOG.debug("exception ignored", exc_info=True)
         return {"total": total, "severity": sev, "category": cat}
 
     def prune(self) -> int:
@@ -973,7 +975,7 @@ class DatabaseSink:
             try:
                 self.conn.close()
             except Exception:
-                pass
+                LOG.debug("exception ignored", exc_info=True)
 
 
 # ---------------------------------------------------------------- 工厂

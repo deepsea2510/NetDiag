@@ -1,5 +1,8 @@
 """端到端测试：REST 端点 + WebSocket 实时推送。"""
 import asyncio
+import logging
+logging.basicConfig(level=logging.INFO, format="%(message)s")
+LOG = logging.getLogger(__name__)
 import json
 import urllib.request
 import websockets
@@ -32,41 +35,41 @@ def main():
     with urllib.request.urlopen(BASE + "/", timeout=5) as r:
         html = r.read().decode()
     assert "NetDiag" in html
-    print("[OK] 首页 HTML 加载成功")
+    LOG.info("[OK] 首页 HTML 加载成功")
 
     # health
     h = json.loads(urllib.request.urlopen(BASE + "/api/health", timeout=5).read())
     assert h["status"] == "ok"
-    print("[OK] /api/health:", h)
+    LOG.info("[OK] /api/health: %s", h)
 
     # REST ping
     p = post("/api/ping", {"targets": "127.0.0.1, 8.8.8.8", "count": 2, "timeout": 1000, "workers": 4})
     assert p["targets"] == 2
-    print("[OK] /api/ping summary:", p["summary"])
+    LOG.info("[OK] /api/ping summary: %s", p["summary"])
 
     # REST scan
     s = post("/api/scan", {"targets": "127.0.0.1", "ports": "135,139,445,8080", "protocol": "tcp", "timeout": 0.5, "workers": 10, "detect": False})
-    print("[OK] /api/scan open_count:", s["open_count"])
+    LOG.info("[OK] /api/scan open_count: %s", s["open_count"])
     for r in s["results"]:
-        print("     ", r["host"], r["port"], r["service"])
+        LOG.info("      %s %s %s", r["host"], r["port"], r["service"])
 
     # WS ping
     msgs = asyncio.run(test_ws("ping", {"targets": "127.0.0.1, 127.0.0.2", "count": 1, "timeout": 500, "workers": 4}))
     types = [m["type"] for m in msgs]
     assert types[0] == "start" and types[-1] == "done" and "ping_result" in types
-    print("[OK] WS ping 实时推送:", {t: types.count(t) for t in set(types)})
+    LOG.info("[OK] WS ping 实时推送: %s", {t: types.count(t) for t in set(types)})
 
     # WS scan
     msgs = asyncio.run(test_ws("scan", {"targets": "127.0.0.1", "ports": "135,445,8080", "protocol": "tcp", "timeout": 0.5, "workers": 10, "detect": True}))
     types = [m["type"] for m in msgs]
     done = next(m for m in msgs if m["type"] == "done")
     assert types[0] == "start" and "scan_result" in types
-    print("[OK] WS scan 实时推送:", {t: types.count(t) for t in set(types)}, "| open:", done["open_count"])
+    LOG.info("[OK] WS scan 实时推送: %s | open: %s", {t: types.count(t) for t in set(types)}, done["open_count"])
     for m in msgs:
         if m["type"] == "scan_result":
-            print("     ", m["data"]["port"], m["data"]["service"], m["data"]["banner"][:50])
+            LOG.info("      %s %s %s", m["data"]["port"], m["data"]["service"], m["data"]["banner"][:50])
 
-    print("\n全部端到端测试通过 ✅")
+    LOG.info("\n全部端到端测试通过 ✅")
 
 
 if __name__ == "__main__":
