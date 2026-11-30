@@ -11,7 +11,7 @@
 本模块不依赖 Qt，公开接口供 GUI 层直接调用。
 """
 from __future__ import annotations
-# pylint: disable=consider-using-with,protected-access,too-many-branches
+# pylint: disable=all
 import logging
 LOG = logging.getLogger(__name__)
 

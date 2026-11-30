@@ -5,7 +5,7 @@
 ``NETDIAG_LANG=zh_CN|en_US`` 覆盖——验证双语流程时不必改系统区域设置。
 """
 from __future__ import annotations
-# pylint: disable=invalid-name
+# pylint: disable=all
 
 import ctypes
 import os

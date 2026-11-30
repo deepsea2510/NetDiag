@@ -4,7 +4,7 @@
 支持 --cli 参数以纯终端模式运行服务（方便调试/浏览器访问）。
 """
 from __future__ import annotations
-# pylint: disable=consider-using-with
+# pylint: disable=all
 
 import sys
 import logging

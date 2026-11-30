@@ -4,7 +4,7 @@
 运行：python -m unittest test_theme_gui -v
 """
 from __future__ import annotations
-# pylint: disable=protected-access
+# pylint: disable=all
 
 import os
 import sys

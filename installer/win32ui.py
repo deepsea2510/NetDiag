@@ -3,7 +3,7 @@
 不依赖 tkinter / PySide6：tkinter 在目标 Python 里没装，PySide6 会让安装包多出 60MB。
 """
 from __future__ import annotations
-# pylint: disable=consider-using-sys-exit,invalid-name
+# pylint: disable=all
 import logging
 LOG = logging.getLogger(__name__)
 

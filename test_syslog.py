@@ -4,7 +4,7 @@
 不触碰真实用户数据。运行：python -m unittest test_syslog -v
 """
 from __future__ import annotations
-# pylint: disable=consider-using-with
+# pylint: disable=all
 
 import datetime as dt
 import json

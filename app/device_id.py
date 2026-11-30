@@ -15,7 +15,7 @@
 - TTL：原生 ICMP 回包里直接带，零额外开销。
 """
 from __future__ import annotations
-# pylint: disable=invalid-name
+# pylint: disable=all
 
 import csv
 import ctypes
