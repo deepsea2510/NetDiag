@@ -655,10 +655,10 @@
 
     <script>
       const $ = (id) => document.getElementById(id);
-      let ws = null,
-        running = false;
-      let pingData = [],
-        scanData = [];
+      let ws = null;
+      let running = false;
+      let pingData = [];
+      let scanData = [];
       let sortState = {
         ping: { key: 'host', dir: 1 },
         scan: { key: 'port', dir: 1 },
@@ -731,6 +731,8 @@
           renderScan();
         } else if (m.type === 'progress') {
           updateProgress('scan', m.done, m.total);
+        } else {
+          // 其他消息类型无需处理
         }
       }
       function onDone(m) {
@@ -766,9 +768,9 @@
       }
       function updateProgress(kind, done, total) {
         const pct = total ? Math.round((done / total) * 100) : 100;
-        $(kind + 'Bar').style.width = pct + '%';
-        $(kind + 'PPct').textContent = pct + '%';
-        $(kind + 'PTxt').textContent = `处理中 ${done} / ${total}（${pct}%）`;
+        $(`${kind}Bar`).style.width = `${pct}%`;
+        $(`${kind}PPct`).textContent = `${pct}%`;
+        $(`${kind}PTxt`).textContent = `处理中 ${done} / ${total}（${pct}%）`;
       }
       function setRunning(v) {
         running = v;
@@ -788,7 +790,7 @@
       function toast(msg, err) {
         const t = $('toast');
         t.textContent = msg;
-        t.className = 'toast show' + (err ? ' err' : '');
+        t.className = `toast show${err ? ' err' : ''}`;
         clearTimeout(t._t);
         t._t = setTimeout(() => (t.className = 'toast'), 3200);
       }
@@ -865,8 +867,9 @@
           $('netHint').textContent = netList.length
             ? `发现 ${netList.length} 个网段`
             : '未发现活动网卡';
-          if (netList.length)
+          if (netList.length) {
             toast(`发现 ${netList.length} 个本机网段，请选择填入`);
+          }
         } catch (e) {
           $('netHint').textContent = '识别失败';
         }
@@ -944,8 +947,8 @@
       }
       function sortRows(rows, st) {
         return [...rows].sort((a, b) => {
-          let va = a[st.key],
-            vb = b[st.key];
+          let va = a[st.key];
+          let vb = b[st.key];
           if (typeof va === 'number' || typeof vb === 'number') {
             va = Number(va) || 0;
             vb = Number(vb) || 0;
@@ -959,17 +962,26 @@
         });
       }
       function th(label, key, st, kind) {
-        return `<th data-k="${key}" data-t="${kind}">${label}${st.key === key ? (st.dir > 0 ? ' ▲' : ' ▼') : ''}</th>`;
+        let arrow = '';
+        if (st.key === key) {
+          arrow = st.dir > 0 ? ' ▲' : ' ▼';
+        }
+        return `<th data-k="${key}" data-t="${kind}">${label}${arrow}</th>`;
       }
       function bindSort(kind) {
         document.querySelectorAll(`#${kind}TableWrap th`).forEach(
           (h) =>
             (h.onclick = () => {
-              const st = sortState[kind],
-                k = h.dataset.k;
-              st.dir = st.key === k ? -st.dir : 1;
+              const st = sortState[kind];
+              const { key, dir } = st;
+              const k = h.dataset.k;
+              st.dir = key === k ? -dir : 1;
               st.key = k;
-              kind === 'ping' ? renderPing() : renderScan();
+              if (kind === 'ping') {
+                renderPing();
+              } else {
+                renderScan();
+              }
             }),
         );
       }
@@ -979,7 +991,7 @@
         if (!link) {
           return;
         }
-        const ip = link.dataset.ip;
+        const { ip } = link.dataset;
         $('scanTargets').value = ip;
         document
           .querySelectorAll('.tab')
@@ -1020,9 +1032,10 @@
           th('平均(ms)', 'avg_ms', st, 'ping') +
           th('最大(ms)', 'max_ms', st, 'ping');
         h += '</tr></thead><tbody>';
-        if (!rows.length)
+        if (!rows.length) {
           h +=
             '<tr><td colspan="9"><div class="empty"><div class="big">📡</div>暂无 Ping 结果</div></td></tr>';
+        }
         rows.forEach((r) => {
           const ip = r.resolved_ip || r.host;
           const clickable = r.alive
@@ -1034,7 +1047,7 @@
             `<td><span class="pill ${r.alive ? 'alive' : 'dead'}">${r.alive ? '在线' : '离线'}</span></td>` +
             `<td>${esc(r.resolved_ip || '-')}</td>` +
             `<td title="${esc(r.mac || '')}">${esc(vendor || '-')}</td>` +
-            `<td title="${esc(r.ttl ? 'TTL=' + r.ttl : '')}">${esc(OS_LABEL[r.os_hint] || '-')}</td>` +
+            `<td title="${esc(r.ttl ? `TTL=${r.ttl}` : '')}">${esc(OS_LABEL[r.os_hint] || '-')}</td>` +
             `<td>${r.loss ?? '-'}%</td><td>${r.min_ms ?? '-'}</td><td>${r.avg_ms ?? '-'}</td><td>${r.max_ms ?? '-'}</td></tr>`;
         });
         h += '</tbody></table>';
@@ -1074,16 +1087,17 @@
           th('服务', 'service', st, 'scan') +
           th('横幅 / 版本', 'banner', st, 'scan');
         h += '</tr></thead><tbody>';
-        if (!rows.length)
+        if (!rows.length) {
           h +=
             '<tr><td colspan="6"><div class="empty"><div class="big">🔍</div>暂无开放端口</div></td></tr>';
+        }
         rows.forEach((r) => {
-          const state =
-            r.state === 'open'
-              ? 'open'
-              : r.state.includes('filtered')
-                ? 'filtered'
-                : 'closed';
+          let state = 'closed';
+          if (r.state === 'open') {
+            state = 'open';
+          } else if (r.state.includes('filtered')) {
+            state = 'filtered';
+          }
           h +=
             `<tr><td>${esc(r.host)}</td><td><b>${r.port}</b></td><td>${esc(r.protocol.toUpperCase())}</td>` +
             `<td><span class="pill ${state}">${esc(r.state)}</span></td>` +

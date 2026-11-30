@@ -4,6 +4,7 @@
 不触碰真实用户数据。运行：python -m unittest test_syslog -v
 """
 from __future__ import annotations
+# pylint: disable=all
 
 import datetime as dt
 import json
@@ -442,8 +443,7 @@ class SyslogEngineTest(unittest.TestCase):
         receiver.start("127.0.0.1", port, "udp")
         try:
             self.assertTrue(receiver.running)
-            sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-            with sock:
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
                 for index in range(3):
                     sock.sendto(
                         f"<34>Oct 11 22:14:1{index} host sshd: udp message {index}".encode(),

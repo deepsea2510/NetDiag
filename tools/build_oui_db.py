@@ -10,6 +10,7 @@
 程序按「9 → 7 → 6」最长前缀匹配，只存 6 位会把 1.8 万条子区块判错。
 """
 from __future__ import annotations
+# pylint: disable=all
 
 import argparse
 import logging

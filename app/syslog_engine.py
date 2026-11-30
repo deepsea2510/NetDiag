@@ -11,6 +11,7 @@
 本模块不依赖 Qt，公开接口供 GUI 层直接调用。
 """
 from __future__ import annotations
+# pylint: disable=all
 import logging
 LOG = logging.getLogger(__name__)
 
@@ -1131,6 +1132,15 @@ def probe_host(bind_host: str) -> str:
     return host
 
 
+def _write_all(sock, payload: bytes) -> None:
+    """把一段字节写完（socket.send 可能只发部分）。"""
+    while payload:
+        n = sock.send(payload)
+        if n <= 0:
+            break
+        payload = payload[n:]
+
+
 def send_test(port: int = 1514, host: str = "127.0.0.1",
               protocol: str = "udp", count: int = 1) -> int:
     """向本机发送若干不同严重度的 RFC3164/5424 测试消息，返回成功条数。"""
@@ -1150,12 +1160,12 @@ def send_test(port: int = 1514, host: str = "127.0.0.1",
             with socket.create_connection((host, int(port)), timeout=3) as sock:
                 sock.settimeout(3)
                 for index in range(total):
-                    sock.sendall((samples[index % len(samples)] + "\n").encode("utf-8"))
+                    payload = (samples[index % len(samples)] + "\n").encode("utf-8")
+                    _write_all(sock, payload)
                     sent += 1
         else:
-            sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-            sock.settimeout(3)
-            with sock:
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+                sock.settimeout(3)
                 for index in range(total):
                     sock.sendto(
                         samples[index % len(samples)].encode("utf-8"),

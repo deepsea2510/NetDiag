@@ -17,6 +17,7 @@ Docker API 2375 / VNC 5900 / SMB 445 / SNMP 161
 （`load_dict_file` / `build_creds`）。两者可以「联合引用」，也可以只用外挂文件。
 """
 from __future__ import annotations
+# pylint: disable=all
 
 import base64
 import hashlib

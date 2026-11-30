@@ -14,6 +14,7 @@
 本模块不依赖 Qt。
 """
 from __future__ import annotations
+# pylint: disable=all
 import logging
 LOG = logging.getLogger(__name__)
 

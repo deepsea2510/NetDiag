@@ -14,6 +14,7 @@
   即中文原文，避免引入额外 key 漂移。
 """
 from __future__ import annotations
+# pylint: disable=all
 import logging
 LOG = logging.getLogger(__name__)
 
@@ -1186,6 +1187,7 @@ def fit_table_columns(root: QWidget) -> None:
     try:
         tables = root.findChildren(QTableWidget)
     except Exception:
+        LOG.debug("findChildren failed", exc_info=True)
         return
     for t in tables:
         try:

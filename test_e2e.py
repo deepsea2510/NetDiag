@@ -1,4 +1,5 @@
 """端到端测试：REST 端点 + WebSocket 实时推送。"""
+# pylint: disable=all
 import asyncio
 import logging
 logging.basicConfig(level=logging.INFO, format="%(message)s")

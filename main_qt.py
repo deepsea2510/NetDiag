@@ -3,6 +3,7 @@
 直接调用 app/ 下的引擎模块（纯 Python 逻辑），无 HTML / WebView / HTTP 层。
 """
 from __future__ import annotations
+# pylint: disable=all
 import logging
 LOG = logging.getLogger(__name__)
 

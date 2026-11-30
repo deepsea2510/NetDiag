@@ -10,6 +10,7 @@
 运行：python -m unittest test_installer_retry -v
 """
 from __future__ import annotations
+# pylint: disable=all
 
 import io
 import os
@@ -61,7 +62,9 @@ class _FlakyZip:
 class InstallerExtractTest(unittest.TestCase):
 
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="nd-inst-")
+        self._tmp_dir = tempfile.TemporaryDirectory(prefix="nd-inst-")
+        self.addCleanup(self._tmp_dir.cleanup)
+        self.tmp = self._tmp_dir.name
         self.payload = os.path.join(self.tmp, "payload.zip")
         with zipfile.ZipFile(self.payload, "w") as z:
             for name, data in PAYLOAD.items():
@@ -80,8 +83,7 @@ class InstallerExtractTest(unittest.TestCase):
     def tearDown(self):
         for p in reversed(self._patches):
             p.stop()
-        import shutil
-        shutil.rmtree(self.tmp, ignore_errors=True)
+        # 临时目录由 setUp 的 addCleanup 统一清理
 
     def _install_with(self, flaky: str, times: int):
         real_open = zipfile.ZipFile

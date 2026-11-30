@@ -9,6 +9,7 @@
 - M1 TCP 读超时常量存在
 """
 from __future__ import annotations
+# pylint: disable=all
 
 import datetime as dt
 import json

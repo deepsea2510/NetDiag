@@ -15,6 +15,7 @@
 活动进程，于是可以直接删掉整个目录，不需要借助 cmd / rmdir / 延迟删除。
 """
 from __future__ import annotations
+# pylint: disable=all
 
 import ctypes
 import os

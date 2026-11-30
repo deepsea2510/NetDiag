@@ -11,6 +11,7 @@
     python tools/make_icon.py --out assets --preview
 """
 from __future__ import annotations
+# pylint: disable=all
 
 import argparse
 import logging

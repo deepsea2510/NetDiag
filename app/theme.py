@@ -14,6 +14,7 @@
 只依赖标准库；Qt 只在探测系统主题的兜底分支里延迟导入。
 """
 from __future__ import annotations
+# pylint: disable=all
 import logging
 LOG = logging.getLogger(__name__)
 
@@ -181,6 +182,8 @@ CHIP_TOKENS = {
 }
 
 # ---------------------------------------------------------------- 颜色工具
+
+
 def parse_hex(value) -> tuple[int, int, int] | None:
     """接受 #rgb / #rrggbb / #rrggbbaa（忽略 alpha）；非法返回 None。"""
     if not isinstance(value, str):

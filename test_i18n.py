@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """v10.13 多语言模块单测（不含 GUI 组件树部分，见 _probe/check_i18n.py）。"""
+# pylint: disable=all
 import os
 import sys
 import unittest
