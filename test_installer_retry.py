@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import io
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -63,6 +64,7 @@ class InstallerExtractTest(unittest.TestCase):
 
     def setUp(self):
         self.tmp = tempfile.mkdtemp(prefix="nd-inst-")
+        self.addCleanup(shutil.rmtree, self.tmp, True)
         self.payload = os.path.join(self.tmp, "payload.zip")
         with zipfile.ZipFile(self.payload, "w") as z:
             for name, data in PAYLOAD.items():
@@ -81,8 +83,7 @@ class InstallerExtractTest(unittest.TestCase):
     def tearDown(self):
         for p in reversed(self._patches):
             p.stop()
-        import shutil
-        shutil.rmtree(self.tmp, ignore_errors=True)
+        # 临时目录由 setUp 的 addCleanup 统一清理
 
     def _install_with(self, flaky: str, times: int):
         real_open = zipfile.ZipFile

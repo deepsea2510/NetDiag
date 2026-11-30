@@ -1187,6 +1187,7 @@ def fit_table_columns(root: QWidget) -> None:
     try:
         tables = root.findChildren(QTableWidget)
     except Exception:
+        LOG.debug("findChildren failed", exc_info=True)
         return
     for t in tables:
         try:

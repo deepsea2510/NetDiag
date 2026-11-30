@@ -182,6 +182,8 @@ CHIP_TOKENS = {
 }
 
 # ---------------------------------------------------------------- 颜色工具
+
+
 def parse_hex(value) -> tuple[int, int, int] | None:
     """接受 #rgb / #rrggbb / #rrggbbaa（忽略 alpha）；非法返回 None。"""
     if not isinstance(value, str):
