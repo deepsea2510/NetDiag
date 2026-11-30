@@ -1151,10 +1151,13 @@ def send_test(port: int = 1514, host: str = "127.0.0.1",
             with socket.create_connection((host, int(port)), timeout=3) as sock:
                 sock.settimeout(3)
                 for index in range(total):
-                    sock.sendall((samples[index % len(samples)] + "\n").encode("utf-8"))  # NOSONAR
+                    payload = (samples[index % len(samples)] + "\n").encode("utf-8")
+                    while payload:
+                        sent_bytes = sock.send(payload)
+                        payload = payload[sent_bytes:]
                     sent += 1
         else:
-            sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)  # NOSONAR
+            sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
             sock.settimeout(3)
             with sock:
                 for index in range(total):

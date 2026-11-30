@@ -443,8 +443,7 @@ class SyslogEngineTest(unittest.TestCase):
         receiver.start("127.0.0.1", port, "udp")
         try:
             self.assertTrue(receiver.running)
-            sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)  # NOSONAR
-            with sock:
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
                 for index in range(3):
                     sock.sendto(
                         f"<34>Oct 11 22:14:1{index} host sshd: udp message {index}".encode(),

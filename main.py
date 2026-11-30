@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import sys
 import logging
+import atexit
 LOG = logging.getLogger(__name__)
 import socket
 import threading
@@ -24,11 +25,12 @@ def _setup_frozen_logging() -> None:
         return
     try:
         log_path = Path(sys.executable).resolve().parent / "NetDiag.log"
-        log_file = log_path.open("a", encoding="utf-8")  # NOSONAR
+        log_file = log_path.open("a", encoding="utf-8")
         log_file.write(f"\n===== NetDiag 启动 {time.strftime('%Y-%m-%d %H:%M:%S')} =====\n")
         log_file.flush()
         sys.stdout = log_file
         sys.stderr = log_file
+        atexit.register(log_file.close)
     except Exception:
         LOG.debug("exception ignored", exc_info=True)
 
