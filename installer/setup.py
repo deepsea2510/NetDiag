@@ -8,6 +8,7 @@
 内用：/ELEVATED 已提权  /AUTO 提权后自动继续  /DESKTOP=路径  /STARTMENU=路径
 """
 from __future__ import annotations
+# pylint: disable=invalid-name
 
 import ctypes
 import logging

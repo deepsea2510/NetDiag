@@ -14,6 +14,7 @@
   即中文原文，避免引入额外 key 漂移。
 """
 from __future__ import annotations
+# pylint: disable=broad-except,invalid-name,line-too-long
 import logging
 LOG = logging.getLogger(__name__)
 

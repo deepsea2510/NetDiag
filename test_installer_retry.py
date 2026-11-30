@@ -10,6 +10,7 @@
 运行：python -m unittest test_installer_retry -v
 """
 from __future__ import annotations
+# pylint: disable=consider-using-with
 
 import io
 import os

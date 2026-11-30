@@ -14,6 +14,7 @@
 只依赖标准库；Qt 只在探测系统主题的兜底分支里延迟导入。
 """
 from __future__ import annotations
+# pylint: disable=wrong-blank-lines
 import logging
 LOG = logging.getLogger(__name__)
 

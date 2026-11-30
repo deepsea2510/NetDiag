@@ -1,5 +1,6 @@
 """资源路径解析：兼容源码运行与 PyInstaller 打包环境。"""
 from __future__ import annotations
+# pylint: disable=protected-access
 
 import sys
 from pathlib import Path

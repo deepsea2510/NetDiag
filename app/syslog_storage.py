@@ -14,6 +14,7 @@
 本模块不依赖 Qt。
 """
 from __future__ import annotations
+# pylint: disable=protected-access,too-many-boolean-expressions,too-many-branches
 import logging
 LOG = logging.getLogger(__name__)
 

@@ -10,6 +10,7 @@ v3 支持 USM：noAuthNoPriv / authNoPriv / authPriv，
 支持超时重试、自定义端口、逐行回调与随时取消。
 """
 from __future__ import annotations
+# pylint: disable=invalid-name,too-many-arguments
 
 import hmac
 import secrets

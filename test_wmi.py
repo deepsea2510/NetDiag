@@ -4,6 +4,7 @@
 因此本机与 CI 均可稳定运行。
 """
 from __future__ import annotations
+# pylint: disable=protected-access
 
 import base64
 import json

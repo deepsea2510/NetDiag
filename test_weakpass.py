@@ -5,6 +5,7 @@
 MySQL / PostgreSQL / MongoDB 按各自握手协议手工应答，只为验证客户端的字节布局与判定。
 """
 from __future__ import annotations
+# pylint: disable=protected-access
 
 import base64
 import logging

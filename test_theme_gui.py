@@ -4,6 +4,7 @@
 运行：python -m unittest test_theme_gui -v
 """
 from __future__ import annotations
+# pylint: disable=protected-access
 
 import os
 import sys
@@ -47,7 +48,7 @@ class ThemeGuiTest(unittest.TestCase):
         cls.app.processEvents()
 
     def setUp(self):
-        self.win._apply_theme({"mode": "light",  # pylint: disable=protected-access
+        self.win._apply_theme({"mode": "light",
                                "custom": theme.default_config()["custom"]})
 
     # ---------- 入口 ----------
@@ -57,7 +58,7 @@ class ThemeGuiTest(unittest.TestCase):
         self.assertEqual([box.itemData(i) for i in range(4)], list(theme.MODES))
 
     def test_switching_mode_rewrites_stylesheet(self):
-        self.win._apply_theme({"mode": "dark",  # pylint: disable=protected-access
+        self.win._apply_theme({"mode": "dark",
                                "custom": theme.default_config()["custom"]})
         qss = self.app.styleSheet()
         self.assertIn(theme.TOKENS_DARK["bg"], qss)
