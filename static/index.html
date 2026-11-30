@@ -867,8 +867,9 @@
           $('netHint').textContent = netList.length
             ? `发现 ${netList.length} 个网段`
             : '未发现活动网卡';
-          if (netList.length)
+          if (netList.length) {
             toast(`发现 ${netList.length} 个本机网段，请选择填入`);
+          }
         } catch (e) {
           $('netHint').textContent = '识别失败';
         }
