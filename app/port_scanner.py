@@ -156,8 +156,9 @@ def scan(
     cancel: 可选回调，返回 True 时尽快停止（已提交任务不强制中断）。
     """
     protocol = protocol.lower()
-    tasks = [(h, p) for h in hosts for p in ports]
-    total = len(tasks)
+    total = len(hosts) * len(ports)
+    if total == 0:
+        return []
     workers = max(1, min(workers, total))
     found: list[PortResult] = []
 
@@ -168,31 +169,57 @@ def scan(
             return scan_udp_port(host, port, max(timeout, 1.0))
         raise ValueError(f"不支持的协议: {protocol}")
 
+    # 目标 × 端口可能是千万级（例如 /24 × 1-65535）。曾经一次性构造全部
+    # Future，30 万任务就占约 469 MB，千万级会直接 OOM，且提交阶段先卡死界面。
+    # 改为惰性生成 + 滑动窗口：同时在池中的任务不超过 workers * 4。
+    task_iter = ((h, p) for h in hosts for p in ports)
+    window_size = workers * 4
     pool = cf.ThreadPoolExecutor(max_workers=workers)
-    futures = {pool.submit(worker, h, p): (h, p) for h, p in tasks}
+    pending: dict[cf.Future, tuple[str, int]] = {}
     done = 0
     cancelled = False
+
+    def fill_window() -> None:
+        while len(pending) < window_size:
+            try:
+                item = next(task_iter)
+            except StopIteration:
+                return
+            pending[pool.submit(worker, *item)] = item
+
     try:
-        for fut in cf.as_completed(futures):
+        fill_window()
+        while pending:
             if cancel and cancel():
                 cancelled = True
-                for f in futures:
-                    f.cancel()
                 break
-            done += 1
-            try:
-                res = fut.result()
-            except Exception:  # noqa: BLE001
-                res = None
-            if res is not None:
-                found.append(res)
+            # 批量收割已完成任务，避免每个任务都重建一次 as_completed 的等待集合
+            finished, _ = cf.wait(pending, timeout=0.05,
+                                  return_when=cf.FIRST_COMPLETED)
+            for fut in finished:
+                # 同一批可能同时完成多个任务，逐个处理前都要检查停止请求
+                if cancel and cancel():
+                    cancelled = True
+                    break
+                h, p = pending.pop(fut)
+                done += 1
+                try:
+                    res = fut.result()
+                except Exception:  # noqa: BLE001
+                    res = None
+                if res is not None:
+                    found.append(res)
                 if progress:
-                    progress(res, done, total)
-            elif progress:
-                # 用 host/port 构造一个 closed 占位，便于前端更新进度
-                h, p = futures[fut]
-                progress(PortResult(h, p, protocol, "closed"), done, total)
+                    # 关闭端口用占位结果回调，便于前端更新进度
+                    progress(res if res is not None else
+                             PortResult(h, p, protocol, "closed"), done, total)
+            if cancelled:
+                break
+            fill_window()
     finally:
+        if cancelled:
+            for fut in pending:
+                fut.cancel()
         # 取消时不等剩余任务，避免点「停止」后界面仍卡住数秒
         pool.shutdown(wait=not cancelled, cancel_futures=True)
 

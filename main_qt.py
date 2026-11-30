@@ -38,6 +38,10 @@ TAB_PING, TAB_SCAN, TAB_TRACE, TAB_DIG, TAB_SNMP, TAB_WMI, TAB_SYSLOG = range(7)
 
 # Ping 执行方式：auto 在 Windows 上走原生 ICMP（无进程开销），失败自动回退系统 ping
 PING_ENGINE = "auto"
+
+# 扫描规模确认阈值：目标数 × 端口数超过这个值先让用户确认，避免误填 /16 或
+# 全端口导致任务跑几小时。引擎侧已改滑动窗口，所以这里只做交互提醒，不做硬限制。
+SCAN_CONFIRM_THRESHOLD = 100_000
 ENGINE_LABEL = {"native": "原生 ICMP", "system": "系统 ping"}
 
 # 端口预设（与之前 HTML 版一致）
@@ -3138,8 +3142,39 @@ class MainWindow(QMainWindow):
             t.resizeRowsToContents()
 
     # ---------------- 引擎调用 ----------------
+    # Ping / 扫描 / 跟踪 / DNS / SNMP 共用 self.worker。以前各入口只判断
+    # isRunning() 就静默 return，用户点了没反应会以为程序卡死。
+    _TASK_LABELS = {
+        "ping": "Ping", "scan": "端口扫描", "trace": "路由跟踪",
+        "dig": "DNS 查询", "snmp": "SNMP 查询",
+    }
+
+    def _active_task(self) -> str:
+        """按各任务的专用 worker 字段判断当前在跑的任务，而不是只看页签。"""
+        for kind, attr in (("ping", "ping_worker"), ("scan", "scan_worker"),
+                           ("trace", "trace_worker"), ("snmp", "snmp_worker")):
+            worker = getattr(self, attr, None)
+            if worker is not None and worker.isRunning():
+                return kind
+        # DNS 没有专用字段，只挂在 self.worker 上
+        if self.worker is not None and self.worker.isRunning():
+            return "dig"
+        return ""
+
+    def _guard_busy(self, next_kind: str) -> bool:
+        """有任务在跑时给出明确提示，返回 True 表示调用方应取消本次启动。"""
+        busy = self._active_task()
+        if not busy:
+            return False
+        QMessageBox.information(
+            self, i18n.T("任务正在运行"),
+            i18n.F("正在执行{}，请先停止当前任务后再开始{}。",
+                   i18n.T(self._TASK_LABELS.get(busy, busy)),
+                   i18n.T(self._TASK_LABELS.get(next_kind, next_kind))))
+        return True
+
     def _start_ping(self):
-        if self.worker and self.worker.isRunning():
+        if self._guard_busy("ping"):
             return
         try:
             # skip_net_bcast：CIDR 里的网络地址与广播地址不可能有主机响应，
@@ -3496,7 +3531,7 @@ class MainWindow(QMainWindow):
             i18n.T("现有库继续可用，识别功能不受影响。"))
 
     def _start_scan(self):
-        if self.worker and self.worker.isRunning():
+        if self._guard_busy("scan"):
             return
         try:
             hosts = expand_targets(self.scan_targets.text())
@@ -3505,6 +3540,16 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, "输入错误", str(exc)); return
         if not hosts or not ports:
             QMessageBox.warning(self, "输入错误", "目标或端口为空"); return
+        task_count = len(hosts) * len(ports)
+        if task_count > SCAN_CONFIRM_THRESHOLD:
+            ok = QMessageBox.question(
+                self, i18n.T("扫描规模确认"),
+                i18n.F("本次将扫描 {} 个目标 × {} 个端口，共 {} 项，可能需要很长时间。"
+                       "\n\n建议先缩小端口范围或目标数量。是否继续？",
+                       len(hosts), len(ports), f"{task_count:,}"),
+                QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
+            if ok != QMessageBox.Yes:
+                return
         weak_on = self.scan_weak.isChecked()
         portmap_text = self.scan_portmap.text().strip()
         port_map = weakpass.parse_port_map(portmap_text)
@@ -4286,7 +4331,7 @@ class MainWindow(QMainWindow):
 
     # ---------------- 路由跟踪 ----------------
     def _start_trace(self):
-        if self.worker and self.worker.isRunning():
+        if self._guard_busy("trace"):
             return
         target = self.trace_target.text().strip()
         if not target:
@@ -4365,7 +4410,7 @@ class MainWindow(QMainWindow):
 
     # ---------------- DNS 查询 ----------------
     def _start_dig(self):
-        if self.worker and self.worker.isRunning():
+        if self._guard_busy("dig"):
             return
         domain = self.dig_domain.text().strip()
         if not domain:
@@ -4491,7 +4536,7 @@ class MainWindow(QMainWindow):
         return text
 
     def _start_snmp(self):
-        if self.worker and self.worker.isRunning():
+        if self._guard_busy("snmp"):
             return
         target = self.snmp_target.text().strip()
         if not target:

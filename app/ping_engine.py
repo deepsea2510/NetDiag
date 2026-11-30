@@ -304,28 +304,53 @@ def ping_batch(
         def task(h: str) -> PingResult:
             return ping_once(h, count, timeout_ms)
 
+    # 批量 ping 同样用滑动窗口：/16 可展开出 6 万多个目标，一次性提交
+    # 全部 Future 会带来不必要的内存与提交开销。
+    task_iter = iter(hosts)
+    window_size = workers * 4
     pool = cf.ThreadPoolExecutor(max_workers=workers)
-    futures = {pool.submit(task, h): h for h in hosts}
+    pending: dict[cf.Future, str] = {}
     done = 0
     cancelled = False
+
+    def fill_window() -> None:
+        while len(pending) < window_size:
+            try:
+                host = next(task_iter)
+            except StopIteration:
+                return
+            pending[pool.submit(task, host)] = host
+
     try:
-        for fut in cf.as_completed(futures):
+        fill_window()
+        while pending:
             if cancel and cancel():
                 cancelled = True
-                for f in futures:
-                    f.cancel()
                 break
-            try:
-                res = fut.result()
-            except Exception as exc:                 # noqa: BLE001
-                h = futures[fut]
-                res = PingResult(host=h, ok=False, alive=False, sent=0,
-                                 received=0, loss=100.0, error=f"执行失败: {exc}")
-            results.append(res)
-            done += 1
-            if progress:
-                progress(res, done, total)
+            finished, _ = cf.wait(pending, timeout=0.05,
+                                  return_when=cf.FIRST_COMPLETED)
+            for fut in finished:
+                if cancel and cancel():
+                    cancelled = True
+                    break
+                host = pending.pop(fut)
+                try:
+                    res = fut.result()
+                except Exception as exc:             # noqa: BLE001
+                    res = PingResult(host=host, ok=False, alive=False, sent=0,
+                                     received=0, loss=100.0,
+                                     error=f"执行失败: {exc}")
+                results.append(res)
+                done += 1
+                if progress:
+                    progress(res, done, total)
+            if cancelled:
+                break
+            fill_window()
     finally:
+        if cancelled:
+            for fut in pending:
+                fut.cancel()
         # 取消时不等未完成任务：正在跑的 echo 会在下一次检查时自行结束
         pool.shutdown(wait=not cancelled, cancel_futures=True)
     # 按输入顺序返回

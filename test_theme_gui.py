@@ -16,7 +16,7 @@ os.environ["NETDIAG_DATA_DIR"] = _TMP
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 if _HERE not in sys.path:
-    sys.path.insert(0, _HERE)
+    sys.path.append(_HERE)
 
 from PySide6.QtWidgets import QApplication  # noqa: E402
 

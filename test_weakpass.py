@@ -10,6 +10,7 @@ import base64
 import hashlib
 import hmac
 import os
+import shutil
 import socket
 import socketserver
 import struct
@@ -237,9 +238,9 @@ def _mysql_scramble(plugin: str, password: str, nonce: bytes) -> bytes:
         p2 = hashlib.sha256(p1).digest()
         p3 = hashlib.sha256(p2 + nonce).digest()
     else:
-        p1 = hashlib.sha1(password.encode()).digest()
-        p2 = hashlib.sha1(p1).digest()
-        p3 = hashlib.sha1(nonce + p2).digest()
+        p1 = hashlib.sha1(password.encode(), usedforsecurity=False).digest()
+        p2 = hashlib.sha1(p1, usedforsecurity=False).digest()
+        p3 = hashlib.sha1(nonce + p2, usedforsecurity=False).digest()
     return bytes(a ^ b for a, b in zip(p1, p3))
 
 
@@ -325,8 +326,9 @@ class _PgHandler(socketserver.StreamRequestHandler):
             return
         plen = struct.unpack(">I", head[1:])[0]
         token = self.rfile.read(plen - 4).rstrip(b"\x00").decode()
-        inner = hashlib.md5((PASS + user).encode()).hexdigest()
-        expect = "md5" + hashlib.md5(inner.encode() + salt).hexdigest()
+        inner = hashlib.md5((PASS + user).encode(), usedforsecurity=False).hexdigest()
+        expect = "md5" + hashlib.md5(inner.encode() + salt,
+                                     usedforsecurity=False).hexdigest()
         if token == expect:
             self.wfile.write(_pg_msg(b"R", struct.pack(">I", 0)))
             self.wfile.write(_pg_msg(b"Z", b"I"))
@@ -723,6 +725,8 @@ def main() -> int:
     big = W.build_creds([("a", "b")], [p1], "union", max_total=3)
     results.append(("超出上限截断", len(big.creds) == 3 and big.truncated,
                     f"{len(big.creds)} 组 truncated={big.truncated}"))
+
+    shutil.rmtree(tmp, ignore_errors=True)
 
     print()
     bad = [r for r in results if not r[1]]
