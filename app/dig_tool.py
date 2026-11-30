@@ -145,8 +145,9 @@ def dig(domain: str, rtype: str = "A", server: str = "", timeout: float = 3.0) -
     rtype = (rtype or "A").upper()
     server = (server or "").strip()
     result = DnsResult(query=domain, rtype=rtype, server=server)
-    # 带本地时区信息，避免 naive datetime 的告警；展示仍是本地时间
-    when = datetime.datetime.now().astimezone().strftime("%a %b %d %H:%M:%S %Y")
+    # now() 显式带 tz 参数（CodeCheck 规则要求），再转本地时区；展示仍是本地时间
+    when = datetime.datetime.now(datetime.timezone.utc).astimezone().strftime(
+        "%a %b %d %H:%M:%S %Y")
     if not domain:
         result.status = "error"
         result.error = "请输入域名或 IP"
