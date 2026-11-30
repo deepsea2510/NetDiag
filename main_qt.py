@@ -5294,7 +5294,7 @@ class TitleBarTint(QObject):
     装在 QApplication 上监听 Show 事件；构造期 winId 未必定型，故 Show 后再补一次。
     """
 
-    def eventFilter(self, obj, event):
+    def eventFilter(self, obj, event):  # noqa: N802
         if event.type() in (QEvent.Show, QEvent.ShowToParent):
             try:
                 if isinstance(obj, QWidget) and obj.isWindow():

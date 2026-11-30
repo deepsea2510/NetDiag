@@ -28,7 +28,7 @@
       }
       body {
         font-family:
-          -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei",
+          -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei',
           sans-serif;
         background: var(--bg);
         color: var(--ink);
@@ -393,13 +393,13 @@
         color: var(--bad);
         border: 1px solid #f6cfcd;
       }
-      button.stop:hover:not(:disabled) {
-        background: #fff3f2;
-        border-color: var(--bad);
-      }
       button.stop:disabled {
         opacity: 0.45;
         cursor: not-allowed;
+      }
+      button.stop:hover:not(:disabled) {
+        background: #fff3f2;
+        border-color: var(--bad);
       }
       .ip-link {
         color: var(--brand);
@@ -523,7 +523,7 @@
             <div class="progress-head">
               <span id="pingPTxt">扫描中...</span><span id="pingPPct">0%</span>
             </div>
-            <div class="bar"><i id="pingBar"></i></div>
+            <div class="bar"><em id="pingBar"></em></div>
           </div>
         </div>
         <div class="panel" id="pingStatsPanel">
@@ -627,7 +627,7 @@
             <div class="progress-head">
               <span id="scanPTxt">扫描中...</span><span id="scanPPct">0%</span>
             </div>
-            <div class="bar"><i id="scanBar"></i></div>
+            <div class="bar"><em id="scanBar"></em></div>
           </div>
         </div>
         <div class="panel" id="scanStatsPanel">
@@ -660,43 +660,45 @@
       let pingData = [],
         scanData = [];
       let sortState = {
-        ping: { key: "host", dir: 1 },
-        scan: { key: "port", dir: 1 },
+        ping: { key: 'host', dir: 1 },
+        scan: { key: 'port', dir: 1 },
       };
 
       /* ---------- 连接 ---------- */
       function connect() {
-        const proto = location.protocol === "https:" ? "wss" : "ws";
+        const proto = location.protocol === 'https:' ? 'wss' : 'ws';
         ws = new WebSocket(`${proto}://${location.host}/ws`);
         ws.onopen = () => {
-          if (pendingNetDetect) detectNets();
+          if (pendingNetDetect) {
+            detectNets();
+          }
         };
         ws.onclose = () => {
           setTimeout(connect, 1500);
         };
         ws.onmessage = (e) => {
           const m = JSON.parse(e.data);
-          if (m.type === "error") {
+          if (m.type === 'error') {
             toast(m.message, true);
             setRunning(false);
             return;
           }
-          if (m.type === "stopping") {
+          if (m.type === 'stopping') {
             return;
           }
-          if (m.type === "start") {
+          if (m.type === 'start') {
             onStart(m);
             return;
           }
           if (
-            m.type === "ping_result" ||
-            m.type === "scan_result" ||
-            m.type === "progress"
+            m.type === 'ping_result' ||
+            m.type === 'scan_result' ||
+            m.type === 'progress'
           ) {
             onProgress(m);
             return;
           }
-          if (m.type === "done") {
+          if (m.type === 'done') {
             onDone(m);
           }
         };
@@ -705,37 +707,39 @@
       let currentTaskId = null;
       function onStart(m) {
         currentTaskId = m.task_id || null;
-        if (m.task === "ping") {
+        if (m.task === 'ping') {
           pingData = [];
-          $("pingResultCard").classList.remove("hidden");
-          updateProgress("ping", 0, m.total);
+          $('pingResultCard').classList.remove('hidden');
+          updateProgress('ping', 0, m.total);
         } else {
           scanData = [];
-          $("scanResultCard").classList.remove("hidden");
-          updateProgress("scan", 0, m.total);
+          $('scanResultCard').classList.remove('hidden');
+          updateProgress('scan', 0, m.total);
         }
       }
       function onProgress(m) {
         if (m.task === undefined) {
           const isPing = false;
         }
-        if (m.type === "ping_result") {
+        if (m.type === 'ping_result') {
           pingData.push(m.data);
-          updateProgress("ping", m.done, m.total);
+          updateProgress('ping', m.done, m.total);
           renderPing();
-        } else if (m.type === "scan_result") {
+        } else if (m.type === 'scan_result') {
           scanData.push(m.data);
-          updateProgress("scan", m.done, m.total);
+          updateProgress('scan', m.done, m.total);
           renderScan();
-        } else if (m.type === "progress") {
-          updateProgress("scan", m.done, m.total);
+        } else if (m.type === 'progress') {
+          updateProgress('scan', m.done, m.total);
         }
       }
       function onDone(m) {
-        if (m.task_id && currentTaskId && m.task_id !== currentTaskId) return; // 忽略被取代的旧任务收尾
+        if (m.task_id && currentTaskId && m.task_id !== currentTaskId) {
+          return; // 忽略被取代的旧任务收尾
+        }
         setRunning(false);
         if (!m.cancelled) {
-          if (m.task === "ping") {
+          if (m.task === 'ping') {
             toast(
               `Ping 完成：${m.summary.alive} 台在线 / ${m.summary.total} 台`,
             );
@@ -743,188 +747,198 @@
             toast(`扫描完成：发现 ${m.open_count} 个开放端口`);
           }
         }
-        if (m.task === "ping") {
+        if (m.task === 'ping') {
           // 服务端在收尾前补了厂商/系统识别，替换成带识别结果的完整集合
-          if (Array.isArray(m.results)) pingData = m.results;
+          if (Array.isArray(m.results)) {
+            pingData = m.results;
+          }
           renderPing();
-          if (m.summary) renderPingStats(m.summary);
+          if (m.summary) {
+            renderPingStats(m.summary);
+          }
         } else {
           renderScan();
           renderScanStats();
         }
-        if (!m.cancelled) updateProgress(m.task, 1, 1);
+        if (!m.cancelled) {
+          updateProgress(m.task, 1, 1);
+        }
       }
       function updateProgress(kind, done, total) {
         const pct = total ? Math.round((done / total) * 100) : 100;
-        $(kind + "Bar").style.width = pct + "%";
-        $(kind + "PPct").textContent = pct + "%";
-        $(kind + "PTxt").textContent = `处理中 ${done} / ${total}（${pct}%）`;
+        $(kind + 'Bar').style.width = pct + '%';
+        $(kind + 'PPct').textContent = pct + '%';
+        $(kind + 'PTxt').textContent = `处理中 ${done} / ${total}（${pct}%）`;
       }
       function setRunning(v) {
         running = v;
-        $("pingRun").disabled = v;
-        $("scanRun").disabled = v;
-        $("pingStop").disabled = !(v && activeTab === "ping");
-        $("scanStop").disabled = !(v && activeTab === "scan");
-        $("pingRun").textContent =
-          v && activeTab === "ping" ? "运行中..." : "开始 Ping";
-        $("scanRun").textContent =
-          v && activeTab === "scan" ? "扫描中..." : "开始扫描";
-        $("pingProgress").style.display =
-          v && activeTab === "ping" ? "block" : "none";
-        $("scanProgress").style.display =
-          v && activeTab === "scan" ? "block" : "none";
+        $('pingRun').disabled = v;
+        $('scanRun').disabled = v;
+        $('pingStop').disabled = !(v && activeTab === 'ping');
+        $('scanStop').disabled = !(v && activeTab === 'scan');
+        $('pingRun').textContent =
+          v && activeTab === 'ping' ? '运行中...' : '开始 Ping';
+        $('scanRun').textContent =
+          v && activeTab === 'scan' ? '扫描中...' : '开始扫描';
+        $('pingProgress').style.display =
+          v && activeTab === 'ping' ? 'block' : 'none';
+        $('scanProgress').style.display =
+          v && activeTab === 'scan' ? 'block' : 'none';
       }
       function toast(msg, err) {
-        const t = $("toast");
+        const t = $('toast');
         t.textContent = msg;
-        t.className = "toast show" + (err ? " err" : "");
+        t.className = 'toast show' + (err ? ' err' : '');
         clearTimeout(t._t);
-        t._t = setTimeout(() => (t.className = "toast"), 3200);
+        t._t = setTimeout(() => (t.className = 'toast'), 3200);
       }
 
       /* ---------- 操作 ---------- */
       function send(action, payload) {
         if (!ws || ws.readyState !== WebSocket.OPEN) {
-          toast("服务未连接，请稍候", true);
+          toast('服务未连接，请稍候', true);
           return;
         }
         setRunning(true);
         ws.send(JSON.stringify({ action, ...payload }));
       }
-      $("pingRun").onclick = () =>
-        send("ping", {
-          targets: $("pingTargets").value,
-          count: +$("pingCount").value,
-          timeout: +$("pingTimeout").value,
-          workers: +$("pingWorkers").value,
+      $('pingRun').onclick = () =>
+        send('ping', {
+          targets: $('pingTargets').value,
+          count: Number($('pingCount').value),
+          timeout: Number($('pingTimeout').value),
+          workers: Number($('pingWorkers').value),
         });
-      $("scanRun").onclick = () =>
-        send("scan", {
-          targets: $("scanTargets").value,
-          ports: $("scanPorts").value,
-          protocol: $("scanProto").value,
-          timeout: +$("scanTimeout").value,
-          workers: +$("scanWorkers").value,
-          detect: $("scanDetect").checked,
+      $('scanRun').onclick = () =>
+        send('scan', {
+          targets: $('scanTargets').value,
+          ports: $('scanPorts').value,
+          protocol: $('scanProto').value,
+          timeout: Number($('scanTimeout').value),
+          workers: Number($('scanWorkers').value),
+          detect: $('scanDetect').checked,
         });
-      $("pingClear").onclick = () => {
+      $('pingClear').onclick = () => {
         pingData = [];
         renderPing();
-        $("pingStats").innerHTML = "";
-        $("pingResultCard").classList.add("hidden");
+        $('pingStats').innerHTML = '';
+        $('pingResultCard').classList.add('hidden');
       };
-      $("scanClear").onclick = () => {
+      $('scanClear').onclick = () => {
         scanData = [];
         renderScan();
-        $("scanStats").innerHTML = "";
-        $("scanResultCard").classList.add("hidden");
+        $('scanStats').innerHTML = '';
+        $('scanResultCard').classList.add('hidden');
       };
       /* ---------- 停止：send 不切换运行态，单独处理 ---------- */
       function stopTask() {
         if (!ws || ws.readyState !== WebSocket.OPEN) {
-          toast("服务未连接，请稍候", true);
+          toast('服务未连接，请稍候', true);
           return;
         }
-        ws.send(JSON.stringify({ action: "stop" }));
+        ws.send(JSON.stringify({ action: 'stop' }));
       }
-      $("pingStop").onclick = stopTask;
-      $("scanStop").onclick = stopTask;
+      $('pingStop').onclick = stopTask;
+      $('scanStop').onclick = stopTask;
 
       /* ---------- 本机网卡网段识别 ---------- */
       let pendingNetDetect = false;
       let netList = [];
       async function detectNets() {
-        if (!navigator.onLine && !ws) return;
+        if (!navigator.onLine && !ws) {
+          return;
+        }
         pendingNetDetect = false;
         try {
-          const resp = await fetch("/api/netifaces");
+          const resp = await fetch('/api/netifaces');
           const data = await resp.json();
           netList = data.networks || [];
-          const sel = $("netSelect");
+          const sel = $('netSelect');
           sel.innerHTML = '<option value="">选择本机网段填入...</option>';
           netList.forEach((n, i) => {
-            const opt = document.createElement("option");
+            const opt = document.createElement('option');
             opt.value = n.cidr;
             opt.textContent = `${n.name}  ${n.ip} → ${n.cidr}`;
             sel.appendChild(opt);
           });
-          sel.classList.remove("hidden");
-          $("netHint").textContent = netList.length
+          sel.classList.remove('hidden');
+          $('netHint').textContent = netList.length
             ? `发现 ${netList.length} 个网段`
-            : "未发现活动网卡";
+            : '未发现活动网卡';
           if (netList.length)
             toast(`发现 ${netList.length} 个本机网段，请选择填入`);
         } catch (e) {
-          $("netHint").textContent = "识别失败";
+          $('netHint').textContent = '识别失败';
         }
       }
-      $("netDetect").onclick = () => {
+      $('netDetect').onclick = () => {
         if (!ws || ws.readyState !== WebSocket.OPEN) {
           pendingNetDetect = true;
-          toast("服务连接中，稍后自动识别");
+          toast('服务连接中，稍后自动识别');
           return;
         }
         detectNets();
       };
-      $("netSelect").onchange = (e) => {
-        if (!e.target.value) return;
-        $("pingTargets").value = e.target.value;
-        $("scanTargets").value = e.target.value;
+      $('netSelect').onchange = (e) => {
+        if (!e.target.value) {
+          return;
+        }
+        $('pingTargets').value = e.target.value;
+        $('scanTargets').value = e.target.value;
         toast(`已填入网段 ${e.target.value}`);
       };
 
       /* ---------- 端口快捷预设 ---------- */
       const PORT_PRESETS = {
         common:
-          "21,22,23,25,53,80,110,135,139,143,443,445,1433,1521,3306,3389,5432,5900,6379,8080,8443,9200,27017",
-        all: "1-65535",
-        web: "80,443,8080,8000,8008,8443,8888,3000,5000,5001,7001,7002,9000",
+          '21,22,23,25,53,80,110,135,139,143,443,445,1433,1521,3306,3389,5432,5900,6379,8080,8443,9200,27017',
+        all: '1-65535',
+        web: '80,443,8080,8000,8008,8443,8888,3000,5000,5001,7001,7002,9000',
       };
-      document.querySelectorAll(".port-presets button").forEach(
+      document.querySelectorAll('.port-presets button').forEach(
         (b) =>
           (b.onclick = () => {
             const key = b.dataset.ports;
-            $("scanPorts").value = PORT_PRESETS[key] || "";
+            $('scanPorts').value = PORT_PRESETS[key] || '';
             document
-              .querySelectorAll(".port-presets button")
-              .forEach((x) => x.classList.toggle("sel", x === b));
-            $("portPresetHint").textContent =
-              key === "all"
-                ? "⚠ 全端口扫描耗时较长，建议减小并发外的超时"
-                : "";
+              .querySelectorAll('.port-presets button')
+              .forEach((x) => x.classList.toggle('sel', x === b));
+            $('portPresetHint').textContent =
+              key === 'all'
+                ? '⚠ 全端口扫描耗时较长，建议减小并发外的超时'
+                : '';
           }),
       );
 
       /* ---------- 标签页 ---------- */
-      let activeTab = "ping";
-      document.querySelectorAll(".tab").forEach(
+      let activeTab = 'ping';
+      document.querySelectorAll('.tab').forEach(
         (t) =>
           (t.onclick = () => {
             document
-              .querySelectorAll(".tab")
-              .forEach((x) => x.classList.remove("active"));
-            t.classList.add("active");
+              .querySelectorAll('.tab')
+              .forEach((x) => x.classList.remove('active'));
+            t.classList.add('active');
             activeTab = t.dataset.tab;
-            $("pingPanel").classList.toggle("hidden", activeTab !== "ping");
-            $("scanPanel").classList.toggle("hidden", activeTab !== "scan");
+            $('pingPanel').classList.toggle('hidden', activeTab !== 'ping');
+            $('scanPanel').classList.toggle('hidden', activeTab !== 'scan');
             setRunning(running);
           }),
       );
-      $("pingFilter").oninput = renderPing;
-      $("scanFilter").oninput = renderScan;
+      $('pingFilter').oninput = renderPing;
+      $('scanFilter').oninput = renderScan;
 
       /* ---------- 渲染 ---------- */
       function esc(s) {
-        return String(s ?? "").replace(
+        return String(s ?? '').replace(
           /[&<>"']/g,
           (c) =>
             ({
-              "&": "&amp;",
-              "<": "&lt;",
-              ">": "&gt;",
-              '"': "&quot;",
-              "'": "&#39;",
+              '&': '&amp;',
+              '<': '&lt;',
+              '>': '&gt;',
+              '"': '&quot;',
+              "'": '&#39;',
             })[c],
         );
       }
@@ -932,20 +946,20 @@
         return [...rows].sort((a, b) => {
           let va = a[st.key],
             vb = b[st.key];
-          if (typeof va === "number" || typeof vb === "number") {
-            va = +va || 0;
-            vb = +vb || 0;
+          if (typeof va === 'number' || typeof vb === 'number') {
+            va = Number(va) || 0;
+            vb = Number(vb) || 0;
             return (va - vb) * st.dir;
           }
           return (
-            String(va ?? "").localeCompare(String(vb ?? ""), undefined, {
+            String(va ?? '').localeCompare(String(vb ?? ''), undefined, {
               numeric: true,
             }) * st.dir
           );
         });
       }
       function th(label, key, st, kind) {
-        return `<th data-k="${key}" data-t="${kind}">${label}${st.key === key ? (st.dir > 0 ? " ▲" : " ▼") : ""}</th>`;
+        return `<th data-k="${key}" data-t="${kind}">${label}${st.key === key ? (st.dir > 0 ? ' ▲' : ' ▼') : ''}</th>`;
       }
       function bindSort(kind) {
         document.querySelectorAll(`#${kind}TableWrap th`).forEach(
@@ -955,55 +969,57 @@
                 k = h.dataset.k;
               st.dir = st.key === k ? -st.dir : 1;
               st.key = k;
-              kind === "ping" ? renderPing() : renderScan();
+              kind === 'ping' ? renderPing() : renderScan();
             }),
         );
       }
       // ping 结果 IP 点击 -> 跳转到端口扫描并填入目标
-      $("pingTableWrap").addEventListener("click", (e) => {
-        const link = e.target.closest(".ip-link");
-        if (!link) return;
+      $('pingTableWrap').addEventListener('click', (e) => {
+        const link = e.target.closest('.ip-link');
+        if (!link) {
+          return;
+        }
         const ip = link.dataset.ip;
-        $("scanTargets").value = ip;
+        $('scanTargets').value = ip;
         document
-          .querySelectorAll(".tab")
+          .querySelectorAll('.tab')
           .forEach((x) =>
-            x.classList.toggle("active", x.dataset.tab === "scan"),
+            x.classList.toggle('active', x.dataset.tab === 'scan'),
           );
-        activeTab = "scan";
-        $("pingPanel").classList.add("hidden");
-        $("scanPanel").classList.remove("hidden");
+        activeTab = 'scan';
+        $('pingPanel').classList.add('hidden');
+        $('scanPanel').classList.remove('hidden');
         setRunning(running);
         toast(`已填入 ${ip}，设置端口后开始扫描`);
-        $("scanPorts").focus();
+        $('scanPorts').focus();
       });
       const OS_LABEL = {
-        windows: "Windows",
-        unix: "Linux/Unix",
-        network: "网络设备",
-        embedded: "嵌入式",
-        local: "本机",
+        windows: 'Windows',
+        unix: 'Linux/Unix',
+        network: '网络设备',
+        embedded: '嵌入式',
+        local: '本机',
       };
       function renderPing() {
-        const q = $("pingFilter").value.toLowerCase();
+        const q = $('pingFilter').value.toLowerCase();
         let rows = pingData.filter(
           (r) => !q || r.host.toLowerCase().includes(q),
         );
         rows = sortRows(rows, sortState.ping);
-        $("pingBadge").textContent = pingData.length;
+        $('pingBadge').textContent = pingData.length;
         const st = sortState.ping;
-        let h = "<table><thead><tr>";
+        let h = '<table><thead><tr>';
         h +=
-          th("主机", "host", st, "ping") +
-          th("状态", "alive", st, "ping") +
-          th("IP", "resolved_ip", st, "ping") +
-          th("厂商", "vendor", st, "ping") +
-          th("系统", "os_hint", st, "ping") +
-          th("丢包率", "loss", st, "ping") +
-          th("最小(ms)", "min_ms", st, "ping") +
-          th("平均(ms)", "avg_ms", st, "ping") +
-          th("最大(ms)", "max_ms", st, "ping");
-        h += "</tr></thead><tbody>";
+          th('主机', 'host', st, 'ping') +
+          th('状态', 'alive', st, 'ping') +
+          th('IP', 'resolved_ip', st, 'ping') +
+          th('厂商', 'vendor', st, 'ping') +
+          th('系统', 'os_hint', st, 'ping') +
+          th('丢包率', 'loss', st, 'ping') +
+          th('最小(ms)', 'min_ms', st, 'ping') +
+          th('平均(ms)', 'avg_ms', st, 'ping') +
+          th('最大(ms)', 'max_ms', st, 'ping');
+        h += '</tr></thead><tbody>';
         if (!rows.length)
           h +=
             '<tr><td colspan="9"><div class="empty"><div class="big">📡</div>暂无 Ping 结果</div></td></tr>';
@@ -1012,30 +1028,32 @@
           const clickable = r.alive
             ? `<span class="ip-link" data-ip="${esc(ip)}" title="点击扫描此 IP 的端口">${esc(r.host)}</span>`
             : esc(r.host);
-          const vendor = r.vendor || r.mac || "";
+          const vendor = r.vendor || r.mac || '';
           h +=
             `<tr><td>${clickable}</td>` +
-            `<td><span class="pill ${r.alive ? "alive" : "dead"}">${r.alive ? "在线" : "离线"}</span></td>` +
-            `<td>${esc(r.resolved_ip || "-")}</td>` +
-            `<td title="${esc(r.mac || "")}">${esc(vendor || "-")}</td>` +
-            `<td title="${esc(r.ttl ? "TTL=" + r.ttl : "")}">${esc(OS_LABEL[r.os_hint] || "-")}</td>` +
-            `<td>${r.loss ?? "-"}%</td><td>${r.min_ms ?? "-"}</td><td>${r.avg_ms ?? "-"}</td><td>${r.max_ms ?? "-"}</td></tr>`;
+            `<td><span class="pill ${r.alive ? 'alive' : 'dead'}">${r.alive ? '在线' : '离线'}</span></td>` +
+            `<td>${esc(r.resolved_ip || '-')}</td>` +
+            `<td title="${esc(r.mac || '')}">${esc(vendor || '-')}</td>` +
+            `<td title="${esc(r.ttl ? 'TTL=' + r.ttl : '')}">${esc(OS_LABEL[r.os_hint] || '-')}</td>` +
+            `<td>${r.loss ?? '-'}%</td><td>${r.min_ms ?? '-'}</td><td>${r.avg_ms ?? '-'}</td><td>${r.max_ms ?? '-'}</td></tr>`;
         });
-        h += "</tbody></table>";
-        $("pingTableWrap").innerHTML = h;
-        bindSort("ping");
+        h += '</tbody></table>';
+        $('pingTableWrap').innerHTML = h;
+        bindSort('ping');
       }
       function renderPingStats(s) {
-        if (!s) return;
-        $("pingStats").innerHTML = `
+        if (!s) {
+          return;
+        }
+        $('pingStats').innerHTML = `
     <div class="stat"><div class="k">目标总数</div><div class="v brand">${s.total}</div></div>
     <div class="stat"><div class="k">在线主机</div><div class="v ok">${s.alive}</div></div>
     <div class="stat"><div class="k">离线主机</div><div class="v bad">${s.dead}</div></div>
     <div class="stat"><div class="k">在线率</div><div class="v">${s.total ? Math.round((s.alive / s.total) * 100) : 0}%</div></div>
-    <div class="stat"><div class="k">平均延迟</div><div class="v">${s.avg_latency_ms ?? "-"}<span style="font-size:13px">ms</span></div></div>`;
+    <div class="stat"><div class="k">平均延迟</div><div class="v">${s.avg_latency_ms ?? '-'}<span style="font-size:13px">ms</span></div></div>`;
       }
       function renderScan() {
-        const q = $("scanFilter").value.toLowerCase();
+        const q = $('scanFilter').value.toLowerCase();
         let rows = scanData.filter(
           (r) =>
             !q ||
@@ -1045,44 +1063,44 @@
             String(r.banner).toLowerCase().includes(q),
         );
         rows = sortRows(rows, sortState.scan);
-        $("scanBadge").textContent = scanData.length;
+        $('scanBadge').textContent = scanData.length;
         const st = sortState.scan;
-        let h = "<table><thead><tr>";
+        let h = '<table><thead><tr>';
         h +=
-          th("主机", "host", st, "scan") +
-          th("端口", "port", st, "scan") +
-          th("协议", "protocol", st, "scan") +
-          th("状态", "state", st, "scan") +
-          th("服务", "service", st, "scan") +
-          th("横幅 / 版本", "banner", st, "scan");
-        h += "</tr></thead><tbody>";
+          th('主机', 'host', st, 'scan') +
+          th('端口', 'port', st, 'scan') +
+          th('协议', 'protocol', st, 'scan') +
+          th('状态', 'state', st, 'scan') +
+          th('服务', 'service', st, 'scan') +
+          th('横幅 / 版本', 'banner', st, 'scan');
+        h += '</tr></thead><tbody>';
         if (!rows.length)
           h +=
             '<tr><td colspan="6"><div class="empty"><div class="big">🔍</div>暂无开放端口</div></td></tr>';
         rows.forEach((r) => {
           const state =
-            r.state === "open"
-              ? "open"
-              : r.state.includes("filtered")
-                ? "filtered"
-                : "closed";
+            r.state === 'open'
+              ? 'open'
+              : r.state.includes('filtered')
+                ? 'filtered'
+                : 'closed';
           h +=
             `<tr><td>${esc(r.host)}</td><td><b>${r.port}</b></td><td>${esc(r.protocol.toUpperCase())}</td>` +
             `<td><span class="pill ${state}">${esc(r.state)}</span></td>` +
-            `<td><span class="svc">${esc(r.service || "-")}</span></td>` +
-            `<td class="banner" title="${esc(r.banner)}">${esc(r.banner || "-")}</td></tr>`;
+            `<td><span class="svc">${esc(r.service || '-')}</span></td>` +
+            `<td class="banner" title="${esc(r.banner)}">${esc(r.banner || '-')}</td></tr>`;
         });
-        h += "</tbody></table>";
-        $("scanTableWrap").innerHTML = h;
-        bindSort("scan");
+        h += '</tbody></table>';
+        $('scanTableWrap').innerHTML = h;
+        bindSort('scan');
       }
       function renderScanStats() {
-        const tcp = scanData.filter((r) => r.protocol === "tcp").length;
-        const udp = scanData.filter((r) => r.protocol === "udp").length;
+        const tcp = scanData.filter((r) => r.protocol === 'tcp').length;
+        const udp = scanData.filter((r) => r.protocol === 'udp').length;
         const hosts = new Set(scanData.map((r) => r.host)).size;
         const svcs = new Set(scanData.map((r) => r.service).filter(Boolean))
           .size;
-        $("scanStats").innerHTML = `
+        $('scanStats').innerHTML = `
     <div class="stat"><div class="k">开放端口</div><div class="v ok">${scanData.length}</div></div>
     <div class="stat"><div class="k">TCP 开放</div><div class="v brand">${tcp}</div></div>
     <div class="stat"><div class="k">UDP 开放</div><div class="v brand">${udp}</div></div>
