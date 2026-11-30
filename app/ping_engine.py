@@ -141,7 +141,10 @@ def _parse_output(host: str, text: str, returncode: int, count: int) -> PingResu
     # "在线 + 75% 丢包"（且 avg 为 None）。因此以「带 time 字段的回复数」
     # 作为真实收包数，并显式识别不可达差错，避免污染判定。
     unreachable = bool(
-        re.search(r"无法访问目标主机|目标主机无法访问|destination\s+host\s+unreachable|host\s+unreachable|net\s+unreachable", text, re.I)
+        re.search(
+            r"无法访问目标主机|目标主机无法访问|"
+            r"destination\s+host\s+unreachable|host\s+unreachable|net\s+unreachable",
+            text, re.I)
     )
 
     real_replies = time_count

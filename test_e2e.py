@@ -48,7 +48,10 @@ def main():
     LOG.info("[OK] /api/ping summary: %s", p["summary"])
 
     # REST scan
-    s = post("/api/scan", {"targets": "127.0.0.1", "ports": "135,139,445,8080", "protocol": "tcp", "timeout": 0.5, "workers": 10, "detect": False})
+    s = post("/api/scan", {
+        "targets": "127.0.0.1", "ports": "135,139,445,8080",
+        "protocol": "tcp", "timeout": 0.5, "workers": 10, "detect": False,
+    })
     LOG.info("[OK] /api/scan open_count: %s", s["open_count"])
     for r in s["results"]:
         LOG.info("      %s %s %s", r["host"], r["port"], r["service"])
@@ -60,7 +63,10 @@ def main():
     LOG.info("[OK] WS ping 实时推送: %s", {t: types.count(t) for t in set(types)})
 
     # WS scan
-    msgs = asyncio.run(test_ws("scan", {"targets": "127.0.0.1", "ports": "135,445,8080", "protocol": "tcp", "timeout": 0.5, "workers": 10, "detect": True}))
+    msgs = asyncio.run(test_ws("scan", {
+        "targets": "127.0.0.1", "ports": "135,445,8080", "protocol": "tcp",
+        "timeout": 0.5, "workers": 10, "detect": True,
+    }))
     types = [m["type"] for m in msgs]
     done = next(m for m in msgs if m["type"] == "done")
     assert types[0] == "start" and "scan_result" in types

@@ -2485,7 +2485,9 @@ class MainWindow(QMainWindow):
         self.ping_identify.toggled.connect(self._on_identify_toggled)
         self.ping_filter = QLineEdit()
         self.ping_filter.setPlaceholderText("🔎 过滤主机 / IP / 厂商...")
-        self.ping_filter.textChanged.connect(lambda: self._filter_table(self.ping_table, self.ping_filter.text(), {0, 2, 3}))
+        self.ping_filter.textChanged.connect(
+            lambda: self._filter_table(
+                self.ping_table, self.ping_filter.text(), {0, 2, 3}))
         sl.addWidget(self.ping_filter)
         self.ping_table = self._make_table(
             ["主机", "状态", "IP", "厂商", "系统", "丢包率", "最小(ms)", "平均(ms)", "最大(ms)"],
@@ -2633,7 +2635,9 @@ class MainWindow(QMainWindow):
         sl.addWidget(self.scan_stats)
         self.scan_filter = QLineEdit()
         self.scan_filter.setPlaceholderText("🔎 过滤端口/服务...")
-        self.scan_filter.textChanged.connect(lambda: self._filter_table(self.scan_table, self.scan_filter.text(), SCAN_FILTER_COLS))
+        self.scan_filter.textChanged.connect(
+            lambda: self._filter_table(
+                self.scan_table, self.scan_filter.text(), SCAN_FILTER_COLS))
         sl.addWidget(self.scan_filter)
         self.scan_table = self._make_table(
             ["主机", "端口", "协议", "状态", "弱口令", "服务", "横幅 / 版本"],
@@ -2710,7 +2714,9 @@ class MainWindow(QMainWindow):
         sl.addWidget(self.trace_stats)
         self.trace_filter = QLineEdit()
         self.trace_filter.setPlaceholderText("🔎 过滤 IP/主机...")
-        self.trace_filter.textChanged.connect(lambda: self._filter_table(self.trace_table, self.trace_filter.text(), {1, 2}))
+        self.trace_filter.textChanged.connect(
+            lambda: self._filter_table(
+                self.trace_table, self.trace_filter.text(), {1, 2}))
         sl.addWidget(self.trace_filter)
         self.trace_table = self._make_table(
             ["跳数", "IP", "主机名", "丢包率", "最小(ms)", "平均(ms)", "最大(ms)", "状态"],
@@ -2777,7 +2783,9 @@ class MainWindow(QMainWindow):
         sl.addWidget(self.dig_stats)
         self.dig_filter = QLineEdit()
         self.dig_filter.setPlaceholderText("🔎 过滤名称/记录值...")
-        self.dig_filter.textChanged.connect(lambda: self._filter_table(self.dig_table, self.dig_filter.text(), {0, 1, 3}))
+        self.dig_filter.textChanged.connect(
+            lambda: self._filter_table(
+                self.dig_table, self.dig_filter.text(), {0, 1, 3}))
         sl.addWidget(self.dig_filter)
         self.dig_table = self._make_table(
             ["名称", "类型", "TTL", "记录值"],

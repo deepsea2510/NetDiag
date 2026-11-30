@@ -489,9 +489,7 @@ class NumericColumnTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        from app import wmi_tool  # noqa: F401  （确保依赖已就绪）
-
-        import main_qt
+        import main_qt  # wmi_tool 已在模块顶部导入，这里只需 main_qt
 
         cls.looks_numeric = staticmethod(main_qt.looks_numeric)
 

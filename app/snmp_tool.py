@@ -944,8 +944,8 @@ def _oid_parts(oid: str) -> tuple[int, ...]:
 
 
 def _is_descendant(oid: str, base: str) -> bool:
-    o, b = _oid_parts(oid), _oid_parts(base)
-    return len(o) >= len(b) and o[:len(b)] == b
+    oid_parts, base_parts = _oid_parts(oid), _oid_parts(base)
+    return len(oid_parts) >= len(base_parts) and oid_parts[:len(base_parts)] == base_parts
 
 
 def _socket_error(exc: OSError, target: str, port: int) -> SnmpError:

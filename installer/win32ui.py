@@ -313,6 +313,7 @@ class Form:
     def checked(self, cid: int) -> bool:
         return user32.SendMessageW(user32.GetDlgItem(self.hwnd, cid), 0x00F0, 0, 0) == 1  # BM_GETCHECK
 
+    @staticmethod
     def set_progress(self, hwnd: int, value: int, maximum: int = 100) -> None:
         user32.SendMessageW(hwnd, PBM_SETRANGE32, 0, maximum)
         user32.SendMessageW(hwnd, PBM_SETPOS, value, 0)
@@ -328,6 +329,7 @@ class Form:
         return user32.MessageBoxW(self.hwnd, text, caption, flags | MB_SETFOREGROUND)
 
     # ---- 消息泵
+    @staticmethod
     def pump(self, milliseconds: int = 0) -> None:
         msg = wt.MSG()
         end = _tick() + milliseconds
@@ -341,6 +343,7 @@ class Form:
                 return
             ctypes.windll.kernel32.Sleep(10)
 
+    @staticmethod
     def run(self) -> int:
         msg = wt.MSG()
         while user32.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:

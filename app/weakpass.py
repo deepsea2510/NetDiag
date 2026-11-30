@@ -1877,7 +1877,8 @@ def _net_use(host: str, user: str, pwd: str, timeout: float) -> tuple[str, str]:
 
 def _net_use_delete(host: str) -> None:
     try:
-        subprocess.run(["net", "use", f"\\\\{host}\\ipc$", "/delete", "/y"],
+        subprocess.run([os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "net.exe"),
+                        "use", f"\\\\{host}\\ipc$", "/delete", "/y"],
                        capture_output=True, timeout=8,
                        stdin=subprocess.DEVNULL,
                        creationflags=0x08000000 if IS_WINDOWS else 0)
