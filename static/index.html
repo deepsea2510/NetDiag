@@ -974,7 +974,7 @@
             (h.onclick = () => {
               const st = sortState[kind];
               const { key, dir } = st;
-              const k = h.dataset.k;
+              const { k } = h.dataset;
               st.dir = key === k ? -dir : 1;
               st.key = k;
               if (kind === 'ping') {

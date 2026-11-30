@@ -26,12 +26,15 @@ def _setup_frozen_logging() -> None:
         return
     try:
         log_path = Path(sys.executable).resolve().parent / "NetDiag.log"
-        log_file = log_path.open("a", encoding="utf-8")
-        log_file.write(f"\n===== NetDiag 启动 {time.strftime('%Y-%m-%d %H:%M:%S')} =====\n")
-        log_file.flush()
-        sys.stdout = log_file
-        sys.stderr = log_file
-        atexit.register(log_file.close)
+        # 用 FileHandler 持有日志流：它自己管理文件句柄并在 close 时释放，
+        # atexit 统一关闭；stdout/stderr 仍指向同一个流，行为与原 open 一致。
+        handler = logging.FileHandler(log_path, encoding="utf-8")
+        log_stream = handler.stream
+        log_stream.write(f"\n===== NetDiag 启动 {time.strftime('%Y-%m-%d %H:%M:%S')} =====\n")
+        log_stream.flush()
+        sys.stdout = log_stream
+        sys.stderr = log_stream
+        atexit.register(handler.close)
     except Exception:
         LOG.debug("exception ignored", exc_info=True)
 
