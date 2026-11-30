@@ -13,6 +13,9 @@
 from __future__ import annotations
 
 import argparse
+import logging
+logging.basicConfig(level=logging.INFO, format="%(message)s")
+LOG = logging.getLogger(__name__)
 import datetime as dt
 import hashlib
 import json
@@ -67,7 +70,7 @@ def main() -> int:
     ver = args.version.strip().lstrip("v")
     out = os.path.abspath(args.out or os.path.join(ROOT, "archive", f"v{ver}-full"))
     if os.path.normcase(out) == os.path.normcase(ROOT):
-        print("错误：归档目录不能是项目根目录本身", file=sys.stderr)
+        LOG.error("错误：归档目录不能是项目根目录本身")
         return 2
     # 输出目录若在项目树内，整棵排除，避免把归档递归复制进自己
     extra: set[str] = set()
@@ -127,10 +130,10 @@ def main() -> int:
     with open(mpath, "w", encoding="utf-8") as fh:
         json.dump(manifest, fh, ensure_ascii=False, indent=1)
 
-    print(f"已归档 v{ver} -> {out}")
-    print(f"  源码 {n_src} 个文件，发行产物 {n_dist} 个，合计 {len(entries)} 个文件 "
+    LOG.info(f"已归档 v{ver} -> {out}")
+    LOG.info(f"  源码 {n_src} 个文件，发行产物 {n_dist} 个，合计 {len(entries)} 个文件 "
           f"({manifest['total_bytes']/1048576:.1f} MB)")
-    print(f"  清单：{mpath}")
+    LOG.info(f"  清单：{mpath}")
     return 0
 
 

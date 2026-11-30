@@ -129,10 +129,17 @@ class ThemeGuiTest(unittest.TestCase):
         self.win._apply_theme({"mode": "system", "custom": theme.default_config()["custom"]})
         original = theme.system_prefers_dark
         try:
-            theme.system_prefers_dark = lambda reader=None: True
+            def _always_dark(reader=None):
+                return True
+
+            theme.system_prefers_dark = _always_dark
             self.win._poll_system_theme()
             self.assertTrue(theme.current().dark)
-            theme.system_prefers_dark = lambda reader=None: False
+
+            def _always_light(reader=None):
+                return False
+
+            theme.system_prefers_dark = _always_light
             self.win._poll_system_theme()
             self.assertFalse(theme.current().dark)
         finally:

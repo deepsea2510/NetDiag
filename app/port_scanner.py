@@ -51,7 +51,7 @@ def scan_tcp_port(host: str, port: int, timeout: float = 0.6,
     try:
         with socket.create_connection((host, port), timeout=timeout):
             pass
-    except (socket.timeout, TimeoutError, OSError):
+    except OSError:
         return None
     result = PortResult(host=host, port=port, protocol="tcp", state="open")
     result.service = guess_by_port(port) or ""

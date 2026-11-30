@@ -180,7 +180,7 @@ def load(extra_files: Optional[list[str]] = None, enabled: Optional[list[bool]] 
         try:
             data = _read_json(path)
             p, s = _parse(data)
-        except (OSError, ValueError, json.JSONDecodeError) as exc:
+        except (OSError, ValueError) as exc:
             if label == "内置":
                 errors.append(f"内置规则不可用：{exc}")
             else:
@@ -203,7 +203,7 @@ def validate_file(path: str) -> str:
     """返回空串表示规则文件有效，否则返回错误说明。"""
     try:
         data = _read_json(path)
-    except (OSError, ValueError, json.JSONDecodeError) as exc:
+    except (OSError, ValueError) as exc:
         return str(exc)
     ports, sigs = _parse(data)
     if not ports and not sigs:

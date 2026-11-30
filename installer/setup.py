@@ -10,6 +10,8 @@
 from __future__ import annotations
 
 import ctypes
+import logging
+LOG = logging.getLogger(__name__)
 import os
 import shutil
 import subprocess
@@ -543,22 +545,22 @@ def run_silent(opts: dict) -> int:
     target = os.path.abspath(opts["dir"] or default_dir())
     problem = path_problem(target)
     if problem:
-        print(problem)
+        LOG.info(problem)
         return 2
     if has_foreign_files(target):
-        print(L("silent_foreign", path=target))
+        LOG.info(L("silent_foreign", path=target))
         return 3
     # 静默模式不自动弹 UAC（脚本无法等待授权框），直接说明原因与可写目录
     if not ui.can_write_dir(target) and not ui.is_admin():
-        print(L("silent_no_perm", path=target, user=user_dir()))
+        LOG.info(L("silent_no_perm", path=target, user=user_dir()))
         return 2
     try:
         info = install(target, opts["desktop"], opts["startmenu"], None,
                        opts["desktop_dir"], opts["start_dir"])
     except Exception as exc:  # noqa: BLE001
-        print(L("silent_failed", err=exc))
+        LOG.info(L("silent_failed", err=exc))
         return 1
-    print(L("silent_ok", path=info["target"], root=info["reg_root"]))
+    LOG.info(L("silent_ok", path=info["target"], root=info["reg_root"]))
     if opts["run"]:
         exe = os.path.join(info["target"], EXE_NAME)
         if ui.is_admin():

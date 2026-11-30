@@ -9,6 +9,9 @@ QSS 里按 12px 显示，高分屏下也不糊。
 from __future__ import annotations
 
 import os
+import logging
+logging.basicConfig(level=logging.INFO, format="%(message)s")
+LOG = logging.getLogger(__name__)
 
 from PySide6.QtCore import QPointF, Qt
 from PySide6.QtGui import QColor, QGuiApplication, QImage, QPainter, QPainterPath, QPen
@@ -48,7 +51,7 @@ def main() -> int:
     for name, color in COLORS.items():
         path = os.path.join(ASSETS, name)
         ok = draw(color).save(path)
-        print(("ok  " if ok else "fail") + f" {path} ({color})")
+        LOG.info(("ok  " if ok else "fail") + f" {path} ({color})")
     return 0
 
 

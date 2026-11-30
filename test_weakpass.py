@@ -7,6 +7,9 @@ MySQL / PostgreSQL / MongoDB 按各自握手协议手工应答，只为验证客
 from __future__ import annotations
 
 import base64
+import logging
+logging.basicConfig(level=logging.INFO, format="%(message)s")
+LOG = logging.getLogger(__name__)
 import hashlib
 import hmac
 import os
@@ -498,10 +501,10 @@ def case(name, fn):
     try:
         got = fn()
     except Exception as exc:  # noqa: BLE001
-        print(f"[FAIL] {name}: 异常 {type(exc).__name__}: {exc}")
+        LOG.info(f"[FAIL] {name}: 异常 {type(exc).__name__}: {exc}")
         return False
     ok, detail = got
-    print(f"[{'OK ' if ok else 'FAIL'}] {name}: {detail}")
+    LOG.info(f"[{'OK ' if ok else 'FAIL'}] {name}: {detail}")
     return ok
 
 
@@ -728,11 +731,11 @@ def main() -> int:
 
     shutil.rmtree(tmp, ignore_errors=True)
 
-    print()
+    LOG.info("")
     bad = [r for r in results if not r[1]]
-    print(f"通过 {len(results) - len(bad)}/{len(results)}")
+    LOG.info(f"通过 {len(results) - len(bad)}/{len(results)}")
     for name, _, detail in bad:
-        print("  失败：", name, detail)
+        LOG.info("  失败：%s %s", name, detail)
     return 0 if not bad else 1
 
 

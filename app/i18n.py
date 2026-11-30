@@ -14,6 +14,8 @@
   即中文原文，避免引入额外 key 漂移。
 """
 from __future__ import annotations
+import logging
+LOG = logging.getLogger(__name__)
 
 import ctypes
 import re
@@ -325,7 +327,8 @@ _EN: dict[str, str] = {
     "默认 500 MB；0 = 保持单库。旧分片不会因切换而删除。":
         "Default 500 MB; 0 = single database. Old shards are never deleted on rotation.",
     "当前库达到该体积自动换新库；0 表示不分片，旧库会保留并参与查询":
-        "When the current database reaches this size a new one starts; 0 disables sharding (old shards stay and remain searchable)",
+        "When the current database reaches this size a new one starts; 0 disables sharding (old shards stay and remain "
+        "searchable)",
     "SQLite 驱动内置；其余驱动随发行版打包（ODBC 方式还需目标机装对应 ODBC 驱动）。":
         "SQLite driver is built-in; other drivers ship with the release (ODBC also needs the matching ODBC driver installed).",
     "SQLite 可在此填路径；其它数据库用下方连接参数":
@@ -339,7 +342,8 @@ _EN: dict[str, str] = {
     "仅生成脚本给 DBA 执行；不会自动新建数据库实例，也不会写入当前口令。":
         "Generates a script for the DBA only; never creates a database instance and never writes the stored password.",
     "请交给 DBA 审阅后执行。脚本不包含当前保存的口令，也不会创建数据库实例或覆盖已有表。":
-        "Hand it to your DBA for review before running. The script contains no stored password and neither creates a database instance nor overwrites existing tables.",
+        "Hand it to your DBA for review before running. The script contains no stored password and neither creates a "
+        "database instance nor overwrites existing tables.",
     # 任务互斥 / 扫描规模确认
     "任务正在运行": "Task in progress", "扫描规模确认": "Scan size confirmation",
     "Ping": "Ping", "端口扫描": "Port Scan", "路由跟踪": "Traceroute",
@@ -398,7 +402,8 @@ _EN.update({
     "支持 A / AAAA / CNAME / MX / TXT / NS / SOA / PTR / SRV":
         "Supports A / AAAA / CNAME / MX / TXT / NS / SOA / PTR / SRV",
     "支持 单 IP / 域名 / CIDR 网段 / 起止范围\n网段会自动跳过网络地址与广播地址（如 /24 只探测 254 个）":
-        "Single IP / domain / CIDR subnet / IP range\nNetwork and broadcast addresses are skipped automatically (a /24 probes 254 hosts)",
+        "Single IP / domain / CIDR subnet / IP range\nNetwork and broadcast addresses are skipped automatically (a /24 "
+        "probes 254 hosts)",
     "查看 / 增删自定义 OID 名称，管理已导入 MIB":
         "View / edit custom OID names, manage imported MIBs",
     "查看内置服务指纹，勾选外挂 JSON 规则文件，或测试横幅匹配":
@@ -406,17 +411,20 @@ _EN.update({
     "管理内置 WMI 预设与外挂 JSON 规则":
         "Manage built-in WMI presets and external JSON rules",
     "给非标准端口指定协议，优先级高于端口表与服务名。\n支持的协议：ftp ssh telnet rdp smtp smtps http https mysql postgres\nredis mongodb es memcached docker smb vnc snmp":
-        "Map non-standard ports to protocols; overrides the port table and service names.\nSupported: ftp ssh telnet rdp smtp smtps http https mysql postgres\nredis mongodb es memcached docker smb vnc snmp",
+        "Map non-standard ports to protocols; overrides the port table and service names.\nSupported: ftp ssh telnet rdp "
+        "smtp smtps http https mysql postgres\nredis mongodb es memcached docker smb vnc snmp",
     "自定义强调色、背景色与文字色":
         "Custom accent, background and text colors",
     "远程 WMI 需要：目标在线、防火墙放行 DCOM（TCP 135 及动态端口）、\n账号具备 WMI 权限（建议管理员或 Distributed COM Users 组）":
-        "Remote WMI requires: target online, firewall allowing DCOM (TCP 135 and dynamic ports),\nan account with WMI permission (admin or Distributed COM Users recommended)",
+        "Remote WMI requires: target online, firewall allowing DCOM (TCP 135 and dynamic ports),\nan account with WMI "
+        "permission (admin or Distributed COM Users recommended)",
     "重新枚举本机网卡 IPv4 地址":
         "Re-enumerate local NIC IPv4 addresses",
     "默认关闭。勾选后对开放端口用字典尝试登录 / 检测未授权访问：\nFTP、SSH、Telnet、RDP、SMTP、HTTP(S) Basic 与登录表单、MySQL、\nPostgreSQL、Redis、MongoDB、Elasticsearch、Memcached、Docker API、\nVNC、SMB、SNMP\n字典可在「探测设置…」里编辑并引用外挂字典文件。\n只读探测，命中即停；请仅对已授权资产使用":
         "Default off. When checked, open ports are probed with dictionaries for login / unauthorized access:\nFTP, SSH, Telnet, RDP, SMTP, HTTP(S) Basic and login forms, MySQL,\nPostgreSQL, Redis, MongoDB, Elasticsearch, Memcached, Docker API,\nVNC, SMB, SNMP\nEdit dictionaries in \"Probe Settings…\" and reference external dictionary files.\nRead-only probing, stops on first hit; use only on assets you are authorized to test",
     "默认只监听本机；接收网络设备日志时选本机网卡 IP（只在该网卡收包），或选 0.0.0.0（所有网卡）。该服务无认证，请勿在不可信网络开放。":
-        "Listens on localhost by default; for network device logs pick a local NIC IP (captures on that NIC only), or 0.0.0.0 (all NICs). This service has no authentication; do not expose it on untrusted networks.",
+        "Listens on localhost by default; for network device logs pick a local NIC IP (captures on that NIC only), or "
+        "0.0.0.0 (all NICs). This service has no authentication; do not expose it on untrusted networks.",
     # —— 占位符 ——
     "与认证密码可相同": "May equal the auth password",
     "仅远程查询需要": "Only needed for remote queries",
@@ -505,7 +513,8 @@ _EN.update({
         "Copy user:pass pairs from the file into the editor above (password-only lines are not copied)",
     # —— Syslog 存储 / 历史 ——
     "生成给 DBA 执行的建库 / 授权 / 建表脚本；不会新建数据库实例，也不会写入当前密码":
-        "Generate the DBA init script (create / grant / table); never creates a database instance and never writes the stored password",
+        "Generate the DBA init script (create / grant / table); never creates a database instance and never writes the "
+        "stored password",
     "Oracle（oracledb 瘦客户端）": "Oracle (oracledb thin client)",
     "通用 ODBC DSN": "Generic ODBC DSN",
     "输入条件后点「查询」；内置 SQLite 会查询当前库及全部旧分片。":
@@ -524,7 +533,8 @@ _EN.update({
         "{} rules active ({} sources); matched in descending priority, first match wins.",
     "当前生效 {} 条规则（{} 个来源）；错误：{}": "{} rules active ({} sources); errors: {}",
     "当前生效 {} 条规则（{} 个来源）；外挂规则可勾选启用，优先级高的先匹配。识别失败时自动回退到端口表。":
-        "{} rules active ({} sources); external rules are selectable, higher priority matches first. Falls back to the port table when detection fails.",
+        "{} rules active ({} sources); external rules are selectable, higher priority matches first. Falls back to the "
+        "port table when detection fails.",
     "当前生效 {} 条规则（{} 个来源）": "{} rules active ({} sources)",
     "外挂：{}": "External: {}",
     "每个开放端口最多尝试 {} 次": "At most {} attempts per open port",
@@ -861,7 +871,7 @@ def system_language() -> str:
             langid = int(ctypes.windll.kernel32.GetUserDefaultUILanguage())
             return ZH if (langid & 0x03FF) == 0x04 else EN
         except Exception:
-            pass
+            LOG.debug("exception ignored", exc_info=True)
     try:
         name = QLocale.system().name() or "en_US"
     except Exception:
@@ -1049,7 +1059,7 @@ def _apply(w, mapping, getter: str, setter: str) -> None:
         if cur in mapping:
             getattr(w, setter)(mapping[cur])
     except Exception:
-        pass
+        LOG.debug("exception ignored", exc_info=True)
 
 
 def _walk_menu(menu, mapping) -> None:
@@ -1063,7 +1073,7 @@ def _walk_menu(menu, mapping) -> None:
             if sub is not None:
                 _walk_menu(sub, mapping)
     except Exception:
-        pass
+        LOG.debug("exception ignored", exc_info=True)
 
 
 def retranslate_widget(root: QWidget) -> None:
@@ -1107,7 +1117,7 @@ def retranslate_widget(root: QWidget) -> None:
                     if it in mapping:
                         w.setItemText(i, mapping[it])
             except Exception:
-                pass
+                LOG.debug("exception ignored", exc_info=True)
             _apply(w, mapping, "placeholderText", "setPlaceholderText")
         elif isinstance(w, QListWidget):
             try:
@@ -1116,7 +1126,7 @@ def retranslate_widget(root: QWidget) -> None:
                     if it is not None and it.text() in mapping:
                         it.setText(mapping[it.text()])
             except Exception:
-                pass
+                LOG.debug("exception ignored", exc_info=True)
         elif isinstance(w, QTabWidget):
             try:
                 for i in range(w.count()):
@@ -1124,7 +1134,7 @@ def retranslate_widget(root: QWidget) -> None:
                     if it in mapping:
                         w.setTabText(i, mapping[it])
             except Exception:
-                pass
+                LOG.debug("exception ignored", exc_info=True)
         elif isinstance(w, QTableWidget):
             try:
                 for c in range(w.columnCount()):
@@ -1151,7 +1161,7 @@ def retranslate_widget(root: QWidget) -> None:
                         elif tip in mapping:
                             item.setToolTip(mapping[tip])
             except Exception:
-                pass
+                LOG.debug("exception ignored", exc_info=True)
 
         if isinstance(w, (QMenuBar, QMenu)):
             _walk_menu(w, mapping)
@@ -1159,7 +1169,7 @@ def retranslate_widget(root: QWidget) -> None:
         try:
             stack.extend(w.children())
         except Exception:
-            pass
+            LOG.debug("exception ignored", exc_info=True)
 
 
 def fit_table_columns(root: QWidget) -> None:
@@ -1189,7 +1199,7 @@ def fit_table_columns(root: QWidget) -> None:
                     if hdr.sectionResizeMode(c) == QHeaderView.Stretch:
                         continue
                 except Exception:
-                    pass
+                    LOG.debug("exception ignored", exc_info=True)
                 # 排序箭头 + 左右内边距（QSS QHeaderView::section padding 9px）
                 need = fm.horizontalAdvance(item.text()) + 34
                 # 建表时把设计宽度存在 _base_widths 上：切回中文要能落回去，
@@ -1200,4 +1210,4 @@ def fit_table_columns(root: QWidget) -> None:
                 if t.columnWidth(c) != want:
                     t.setColumnWidth(c, want)
         except Exception:
-            pass
+            LOG.debug("exception ignored", exc_info=True)

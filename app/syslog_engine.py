@@ -11,6 +11,8 @@
 本模块不依赖 Qt，公开接口供 GUI 层直接调用。
 """
 from __future__ import annotations
+import logging
+LOG = logging.getLogger(__name__)
 
 import datetime as dt
 import ipaddress
@@ -279,7 +281,7 @@ def _builtin_paths() -> list[str]:
     try:
         candidates.append(str(app_root() / "syslog" / "rules.json"))
     except Exception:
-        pass
+        LOG.debug("exception ignored", exc_info=True)
     out: list[str] = []
     seen: set[str] = set()
     for path in candidates:
@@ -371,7 +373,7 @@ def validate_file(path: str) -> tuple[bool, str]:
     """校验规则文件：JSON 结构、字段类型与全部正则可编译。"""
     try:
         data = _read_json(path)
-    except (OSError, ValueError, json.JSONDecodeError) as exc:
+    except (OSError, ValueError) as exc:
         return False, str(exc)
     rules = data.get("rules")
     if not isinstance(rules, list):
@@ -418,7 +420,7 @@ def load_rules(paths: list[str] | None = None) -> RuleSet:
             raw_rules = data.get("rules")
             if not isinstance(raw_rules, list):
                 raise ValueError("缺少 rules 数组")
-        except (OSError, ValueError, json.JSONDecodeError) as exc:
+        except (OSError, ValueError) as exc:
             errors.append(f"{label}规则 {os.path.basename(path)} 加载失败：{exc}")
             continue
         sources.append(os.path.basename(path))
@@ -740,7 +742,7 @@ class _ShardStore:
                     try:
                         self._conn.execute("VACUUM")
                     except sqlite3.Error:
-                        pass
+                        LOG.debug("exception ignored", exc_info=True)
                 return deleted
             except sqlite3.Error:
                 return 0
@@ -750,7 +752,7 @@ class _ShardStore:
             try:
                 self._conn.close()
             except sqlite3.Error:
-                pass
+                LOG.debug("exception ignored", exc_info=True)
 
 
 class LogStore:
@@ -789,7 +791,7 @@ class LogStore:
                     if os.path.isfile(candidate):
                         paths[candidate] = None
         except OSError:
-            pass
+            LOG.debug("exception ignored", exc_info=True)
         ordered = sorted(paths, key=lambda p: (
             os.path.getmtime(p) if os.path.isfile(p) else 0, os.path.basename(p)))
         if not ordered:
@@ -932,7 +934,7 @@ class _TCPHandler(socketserver.StreamRequestHandler):
         try:
             self.connection.settimeout(TCP_IDLE_TIMEOUT)
         except OSError:
-            pass
+            LOG.debug("exception ignored", exc_info=True)
 
     def handle(self) -> None:
         receiver = self.server._receiver
@@ -941,7 +943,7 @@ class _TCPHandler(socketserver.StreamRequestHandler):
         while True:
             try:
                 line = self.rfile.readline(MAX_LINE_BYTES + 1)
-            except (OSError, TimeoutError):
+            except OSError:
                 break
             if not line:
                 break
@@ -951,7 +953,7 @@ class _TCPHandler(socketserver.StreamRequestHandler):
                 while line and not line.endswith(b"\n"):
                     try:
                         line = self.rfile.readline(MAX_LINE_BYTES + 1)
-                    except (OSError, TimeoutError):
+                    except OSError:
                         return
                 continue
             text = line.decode("utf-8", "replace").rstrip("\r\n")
@@ -1020,7 +1022,7 @@ class SyslogReceiver:
                     try:
                         server.server_close()
                     except Exception:
-                        pass
+                        LOG.debug("exception ignored", exc_info=True)
                 raise
             threads: list[threading.Thread] = []
             for server in servers:
@@ -1049,18 +1051,18 @@ class SyslogReceiver:
             try:
                 server.shutdown()
             except Exception:
-                pass
+                LOG.debug("exception ignored", exc_info=True)
         for server in servers:
             try:
                 server.server_close()
             except Exception:
-                pass
+                LOG.debug("exception ignored", exc_info=True)
         for thread in threads:
             if thread.is_alive():
                 try:
                     thread.join(timeout=2)
                 except Exception:
-                    pass
+                    LOG.debug("exception ignored", exc_info=True)
 
     @property
     def running(self) -> bool:

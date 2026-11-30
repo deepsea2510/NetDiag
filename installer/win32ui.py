@@ -3,6 +3,8 @@
 不依赖 tkinter / PySide6：tkinter 在目标 Python 里没装，PySide6 会让安装包多出 60MB。
 """
 from __future__ import annotations
+import logging
+LOG = logging.getLogger(__name__)
 
 import ctypes
 from ctypes import wintypes as wt
@@ -130,7 +132,7 @@ def dpi_aware() -> None:
         try:
             user32.SetProcessDPIAware()
         except Exception:
-            pass
+            LOG.debug("exception ignored", exc_info=True)
 
 
 def ui_font() -> int:
@@ -311,6 +313,7 @@ class Form:
     def checked(self, cid: int) -> bool:
         return user32.SendMessageW(user32.GetDlgItem(self.hwnd, cid), 0x00F0, 0, 0) == 1  # BM_GETCHECK
 
+    @staticmethod
     def set_progress(self, hwnd: int, value: int, maximum: int = 100) -> None:
         user32.SendMessageW(hwnd, PBM_SETRANGE32, 0, maximum)
         user32.SendMessageW(hwnd, PBM_SETPOS, value, 0)
@@ -326,6 +329,7 @@ class Form:
         return user32.MessageBoxW(self.hwnd, text, caption, flags | MB_SETFOREGROUND)
 
     # ---- 消息泵
+    @staticmethod
     def pump(self, milliseconds: int = 0) -> None:
         msg = wt.MSG()
         end = _tick() + milliseconds
@@ -339,6 +343,7 @@ class Form:
                 return
             ctypes.windll.kernel32.Sleep(10)
 
+    @staticmethod
     def run(self) -> int:
         msg = wt.MSG()
         while user32.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
@@ -392,7 +397,7 @@ def can_write_dir(path: str) -> bool:
         try:
             _os.remove(probe)
         except OSError:
-            pass
+            LOG.debug("exception ignored", exc_info=True)
         return False
 
 

@@ -14,6 +14,8 @@
 只依赖标准库；Qt 只在探测系统主题的兜底分支里延迟导入。
 """
 from __future__ import annotations
+import logging
+LOG = logging.getLogger(__name__)
 
 import json
 import os
@@ -364,7 +366,7 @@ def save_config(cfg: dict, path: str | None = None) -> bool:
         try:
             os.unlink(tmp)                              # type: ignore[name-defined]
         except Exception:
-            pass
+            LOG.debug("exception ignored", exc_info=True)
         return False
 
 
@@ -407,7 +409,7 @@ def _qt_prefers_dark() -> bool | None:
         if "Light" in name:
             return False
     except Exception:
-        pass
+        LOG.debug("exception ignored", exc_info=True)
     try:
         return app.palette().color(QPalette.Window).lightness() < 128
     except Exception:                                   # pragma: no cover
@@ -610,7 +612,7 @@ def _asset_url(name: str) -> str:
         if path.is_file():
             return f'url("{path.as_posix()}")'
     except Exception:
-        pass
+        LOG.debug("exception ignored", exc_info=True)
     return "none"
 
 
