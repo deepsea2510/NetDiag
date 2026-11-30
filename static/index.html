@@ -731,6 +731,8 @@
           renderScan();
         } else if (m.type === 'progress') {
           updateProgress('scan', m.done, m.total);
+        } else {
+          // 其他消息类型无需处理
         }
       }
       function onDone(m) {
@@ -768,7 +770,7 @@
         const pct = total ? Math.round((done / total) * 100) : 100;
         $(`${kind}Bar`).style.width = `${pct}%`;
         $(`${kind}PPct`).textContent = `${pct}%`;
-        $(kind + 'PTxt').textContent = `处理中 ${done} / ${total}（${pct}%）`;
+        $(`${kind}PTxt`).textContent = `处理中 ${done} / ${total}（${pct}%）`;
       }
       function setRunning(v) {
         running = v;

@@ -63,7 +63,7 @@ class _FlakyZip:
 class InstallerExtractTest(unittest.TestCase):
 
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="nd-inst-")
+        self.tmp = tempfile.mkdtemp(prefix="nd-inst-")  # NOSONAR
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.payload = os.path.join(self.tmp, "payload.zip")
         with zipfile.ZipFile(self.payload, "w") as z:
