@@ -972,9 +972,10 @@
         document.querySelectorAll(`#${kind}TableWrap th`).forEach(
           (h) =>
             (h.onclick = () => {
-              const { [kind]: st } = sortState;
+              const st = sortState[kind];
+              const { key, dir } = st;
               const k = h.dataset.k;
-              st.dir = st.key === k ? -st.dir : 1;
+              st.dir = key === k ? -dir : 1;
               st.key = k;
               if (kind === 'ping') {
                 renderPing();
