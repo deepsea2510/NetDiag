@@ -20,7 +20,7 @@ import winreg
 import zipfile
 from ctypes import wintypes as wt
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 import win32ui as ui  # noqa: E402
 import win_lang  # noqa: E402
 from win_lang import T as L  # noqa: E402
@@ -240,7 +240,9 @@ def copy_tree(src: str, dst: str) -> None:
     try:
         r = subprocess.run(
             # /R:2 /W:2：默认是重试百万次、每次等 30 秒，遇到被占用的文件会假死
-            ["robocopy", src, dst, "/E", "/MT:16", "/R:2", "/W:2",
+            [os.path.join(os.environ.get("SystemRoot", r"C:\Windows"),
+                          "System32", "robocopy.exe"),
+             src, dst, "/E", "/MT:16", "/R:2", "/W:2",
              "/NFL", "/NDL", "/NJH", "/NJS", "/nc", "/ns", "/np"],
             capture_output=True, text=True, errors="replace", timeout=600)
         if r.returncode < 8:               # 0–7 都算成功（1=复制了文件）

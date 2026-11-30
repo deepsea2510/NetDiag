@@ -128,7 +128,7 @@ _EN: dict[str, str] = {
     "系统默认": "System Default", "存储：": "Storage: ", "存储：本地 SQLite": "Storage: local SQLite",
     "存储后端不可用": "Storage backend unavailable",
     "统计概览": "Statistics Overview", "扫描概览": "Scan Summary", "预警统计": "Alert Statistics",
-    "告警阈值": "Alert Threshold", "设备": "Device", "引擎": "Engine",
+    "设备": "Device", "引擎": "Engine",
     "上下文": "Context", "Context 名称": "Context Name",
     # 分组框
     "弱口令探测": "Weak Credential Probing",
@@ -191,7 +191,7 @@ _EN: dict[str, str] = {
     "🔎 过滤名称/记录值...": "🔎 Filter name / value...",
     "🔎 过滤 IP / 主机...": "🔎 Filter IP / host (spaced)...",
     # 表头（与代码内列名一致）
-    "丢包率": "Loss", "TTL": "TTL",
+    "TTL": "TTL",
     # v10.14 终端识别
     "厂商": "Vendor", "系统": "System",
     "识别厂商 / 系统": "Identify vendor / OS",
@@ -340,6 +340,16 @@ _EN: dict[str, str] = {
         "Generates a script for the DBA only; never creates a database instance and never writes the stored password.",
     "请交给 DBA 审阅后执行。脚本不包含当前保存的口令，也不会创建数据库实例或覆盖已有表。":
         "Hand it to your DBA for review before running. The script contains no stored password and neither creates a database instance nor overwrites existing tables.",
+    # 任务互斥 / 扫描规模确认
+    "任务正在运行": "Task in progress", "扫描规模确认": "Scan size confirmation",
+    "Ping": "Ping", "端口扫描": "Port Scan", "路由跟踪": "Traceroute",
+    "DNS 查询": "DNS Lookup", "SNMP 查询": "SNMP Query",
+    "正在执行{}，请先停止当前任务后再开始{}。":
+        "{} is still running. Stop it before starting {}.",
+    "本次将扫描 {} 个目标 × {} 个端口，共 {} 项，可能需要很长时间。"
+    "\n\n建议先缩小端口范围或目标数量。是否继续？":
+        "This scan covers {} hosts x {} ports ({} tasks) and may take a long time."
+        "\n\nConsider narrowing the port range or target count. Continue?",
 }
 
 # 主题提示（theme.MODE_HINTS 的值，出现在配色下拉/提示中）

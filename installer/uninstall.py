@@ -25,7 +25,7 @@ import time
 import winreg
 from ctypes import wintypes as wt
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 import win32ui as ui  # noqa: E402
 from win_lang import T as L  # noqa: E402
 

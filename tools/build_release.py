@@ -42,7 +42,9 @@ def copy_tree(src: str, dst: str) -> None:
         os.makedirs(dst, exist_ok=True)
         r = subprocess.run(
             # /R:2 /W:2：默认是重试百万次、每次等 30 秒，遇到被占用的文件会假死
-            ["robocopy", src, dst, "/E", "/MT:16", "/R:2", "/W:2",
+            [os.path.join(os.environ.get("SystemRoot", r"C:\Windows"),
+                          "System32", "robocopy.exe"),
+             src, dst, "/E", "/MT:16", "/R:2", "/W:2",
              "/NFL", "/NDL", "/NJH", "/NJS", "/nc", "/ns", "/np"],
             capture_output=True, text=True, errors="replace")
         if r.returncode < 8:

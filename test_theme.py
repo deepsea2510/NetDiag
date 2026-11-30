@@ -15,7 +15,7 @@ import unittest
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 if _HERE not in sys.path:
-    sys.path.insert(0, _HERE)
+    sys.path.append(_HERE)
 
 from app import theme  # noqa: E402
 
@@ -270,7 +270,7 @@ class ChipTest(unittest.TestCase):
 
     def test_main_qt_status_kinds_all_known(self):
         """界面里的状态键都要能落到已知胶囊种类上（防止改名后变成灰底）。"""
-        sys.path.insert(0, _HERE)
+        sys.path.append(_HERE)
         os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
         try:
             import main_qt

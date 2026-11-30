@@ -1199,7 +1199,7 @@ def _web_sig(status: int, headers: dict[str, str], body: bytes) -> dict:
         "fail": bool(_FAIL_RE.search(text)),
         "ok": bool(_OK_RE.search(text)),
         "pw": bool(_PW_INPUT_RE.search(text)),
-        "hash": hashlib.md5(body).hexdigest(),
+        "hash": hashlib.md5(body, usedforsecurity=False).hexdigest(),
     }
 
 
@@ -1571,9 +1571,9 @@ def _mysql_scramble(plugin: str, password: str, nonce: bytes) -> bytes:
         p3 = hashlib.sha256(p2 + nonce).digest()
         return bytes(a ^ b for a, b in zip(p1, p3))
     # mysql_native_password（老版本默认）
-    p1 = hashlib.sha1(password.encode()).digest()
-    p2 = hashlib.sha1(p1).digest()
-    p3 = hashlib.sha1(nonce + p2).digest()
+    p1 = hashlib.sha1(password.encode(), usedforsecurity=False).digest()
+    p2 = hashlib.sha1(p1, usedforsecurity=False).digest()
+    p3 = hashlib.sha1(nonce + p2, usedforsecurity=False).digest()
     return bytes(a ^ b for a, b in zip(p1, p3))
 
 
@@ -1750,8 +1750,10 @@ def _pg_attempt(host, port, user, password, timeout) -> tuple[str, str]:
                     _pg_msg(sock, b"p", password.encode() + b"\x00")
                 elif code == 5:                     # MD5
                     salt = body[4:8]
-                    inner = hashlib.md5((password + user).encode()).hexdigest()
-                    token = "md5" + hashlib.md5(inner.encode() + salt).hexdigest()
+                    inner = hashlib.md5((password + user).encode(),
+                                        usedforsecurity=False).hexdigest()
+                    token = "md5" + hashlib.md5(inner.encode() + salt,
+                                                usedforsecurity=False).hexdigest()
                     _pg_msg(sock, b"p", token.encode() + b"\x00")
                 elif code == 10:                    # SASL（SCRAM-SHA-256）
                     mechs = body[4:].split(b"\x00")

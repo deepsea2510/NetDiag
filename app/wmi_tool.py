@@ -527,16 +527,16 @@ def _invoke(cmd: list[str], stdin_data: Optional[str], timeout_s: int):
             timeout=timeout_s,
             **_hidden_kwargs(),
         )
-    except subprocess.TimeoutExpired:
-        raise _InvokeError(f"查询超时（超过 {timeout_s} 秒）：请增大超时时间或检查目标主机响应速度。")
-    except FileNotFoundError:
-        raise _InvokeError("PowerShell 不可用：未在 PATH 中找到 powershell/pwsh，请安装或检查环境变量。")
+    except subprocess.TimeoutExpired as exc:
+        raise _InvokeError(f"查询超时（超过 {timeout_s} 秒）：请增大超时时间或检查目标主机响应速度。") from exc
+    except FileNotFoundError as exc:
+        raise _InvokeError("PowerShell 不可用：未在 PATH 中找到 powershell/pwsh，请安装或检查环境变量。") from exc
     except OSError as exc:
-        raise _InvokeError(f"无法启动 PowerShell：{exc}")
-    except ValueError:
+        raise _InvokeError(f"无法启动 PowerShell：{exc}") from exc
+    except ValueError as exc:
         # 例如 WQL / namespace 含 \x00 时 subprocess.run 抛 embedded null character。
         # 不外显命令行，避免回显任何凭据或原始参数。
-        raise _InvokeError("查询参数包含非法字符（如空字符），请检查 WQL 与命名空间。")
+        raise _InvokeError("查询参数包含非法字符（如空字符），请检查 WQL 与命名空间。") from exc
     return proc.returncode, proc.stdout or "", proc.stderr or ""
 
 
@@ -569,12 +569,12 @@ def _invoke_cancellable(cmd: list[str], stdin_data: Optional[str], timeout_s: in
         proc = subprocess.Popen(
             cmd, text=True, encoding="utf-8", errors="replace", **kwargs
         )
-    except FileNotFoundError:
-        raise _InvokeError("PowerShell 不可用：未在 PATH 中找到 powershell/pwsh，请安装或检查环境变量。")
+    except FileNotFoundError as exc:
+        raise _InvokeError("PowerShell 不可用：未在 PATH 中找到 powershell/pwsh，请安装或检查环境变量。") from exc
     except OSError as exc:
-        raise _InvokeError(f"无法启动 PowerShell：{exc}")
-    except ValueError:
-        raise _InvokeError("查询参数包含非法字符（如空字符），请检查 WQL 与命名空间。")
+        raise _InvokeError(f"无法启动 PowerShell：{exc}") from exc
+    except ValueError as exc:
+        raise _InvokeError("查询参数包含非法字符（如空字符），请检查 WQL 与命名空间。") from exc
 
     deadline = time.monotonic() + timeout_s
     try:
