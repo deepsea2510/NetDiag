@@ -68,6 +68,7 @@ _MAX_DECOMPRESSED = 64 * 1024 * 1024     # gzip 解压后上限，防压缩炸�
 class DownloadCancelled(Exception):
     """用户中止厂商库下载（关闭窗口也要能让下载线程尽快退出）。"""
 
+
 _http_cancel = threading.Event()
 _http_responses: set = set()
 _http_lock = threading.Lock()
@@ -80,6 +81,7 @@ def cancel_downloads() -> None:
         for resp in list(_http_responses):
             with contextlib.suppress(Exception):
                 resp.close()
+
 
 # 精选短名：IEEE 官方名多是「VMware, Inc.」这类长写法，这一层只做显示优化，
 # 命中即用，未命中才回落到全量库。
@@ -993,9 +995,14 @@ def _set(item: Any, key: str, value: Any) -> None:
         setattr(item, key, value)
 
 
-def annotate(items: Iterable[Any], nets: Optional[Iterable] = None,
-            arp_budget: int = 128, resolve_host: bool = True,
-            netbios: bool = False, mdns: bool = False) -> dict:
+def annotate(
+    items: Iterable[Any],
+    nets: Optional[Iterable] = None,
+    arp_budget: int = 128,
+    resolve_host: bool = True,
+    netbios: bool = False,
+    mdns: bool = False,
+) -> dict:
     """就地给结果补 mac / vendor / os_hint / hostname，返回统计。
 
     只处理存活目标；只有同网段且邻居表里没有的才发 SendARP。

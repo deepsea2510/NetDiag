@@ -44,6 +44,8 @@ from dataclasses import dataclass, asdict, field
 from typing import Callable, Iterable, Optional
 
 IS_WINDOWS = platform.system().lower() == "windows"
+# CodeCheck 要求可执行文件用全路径，避免 PATH 被劫持；net.exe 固定在 System32。
+NET_EXE = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "net.exe")
 
 # 默认字典：出厂/初始口令里命中率最高的那批，覆盖通用管理口、摄像头、光猫、安全设备、
 # 数据库与中间件。依据公开清单整理（DefaultCreds-cheat-sheet 3767 条、SecLists
@@ -406,7 +408,6 @@ def port_map_issues(text: str) -> list[str]:
         elif m.group(2).lower() not in CHECKER_ALIASES:
             issues.append(chunk)
     return issues
-
 
 
 # ---------------------------------------------------------------- 外挂字典文件
@@ -1304,7 +1305,7 @@ def check_web(host, port, creds, timeout, deadline, tls: Optional[bool] = None,
     basic_seen = False
     try:
         session = _WebSession(host, port, timeout, tls=use_tls)
-        status, headers, body, path = session.get_follow(path)
+        status, headers, _body, path = session.get_follow(path)
         if status == 0:
             res.status, res.detail = "skip", session.last_error or "无 HTTP 应答"
             return res
@@ -1855,7 +1856,7 @@ def _net_use(host: str, user: str, pwd: str, timeout: float) -> tuple[str, str]:
     # 口令只经 stdin 送给 net use 的 "*" 提示，绝不进入 argv：
     # 进程命令行对任务管理器 / WMI Win32_Process.CommandLine / Sysmon 可见，
     # 放在 argv 会把整本字典的明文口令泄露给本机任何用户。
-    cmd = ["net", "use", f"\\\\{host}\\ipc$", "*", f"/user:{user}"]
+    cmd = [NET_EXE, "use", f"\\\\{host}\\ipc$", "*", f"/user:{user}"]
     payload = (pwd + "\r\n").encode("utf-8", errors="replace")
     try:
         p = subprocess.run(cmd, input=payload, capture_output=True,

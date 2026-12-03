@@ -718,9 +718,6 @@
         }
       }
       function onProgress(m) {
-        if (m.task === undefined) {
-          const isPing = false;
-        }
         if (m.type === 'ping_result') {
           pingData.push(m.data);
           updateProgress('ping', m.done, m.total);
@@ -860,16 +857,16 @@
           netList = data.networks || [];
           const sel = $('netSelect');
           sel.innerHTML = '<option value="">选择本机网段填入...</option>';
-          netList.forEach((n, i) => {
+          netList.forEach((n) => {
             const opt = document.createElement('option');
             opt.value = n.cidr;
             opt.textContent = `${n.name}  ${n.ip} → ${n.cidr}`;
             sel.appendChild(opt);
           });
           sel.classList.remove('hidden');
-          $('netHint').textContent = netList.length
-            ? `发现 ${netList.length} 个网段`
-            : '未发现活动网卡';
+          $('netHint').textContent = netList.length ?
+            `发现 ${netList.length} 个网段` :
+            '未发现活动网卡';
           if (netList.length) {
             toast(`发现 ${netList.length} 个本机网段，请选择填入`);
           }
@@ -910,9 +907,9 @@
               .querySelectorAll('.port-presets button')
               .forEach((x) => x.classList.toggle('sel', x === b));
             $('portPresetHint').textContent =
-              key === 'all'
-                ? '⚠ 全端口扫描耗时较长，建议减小并发外的超时'
-                : '';
+              key === 'all' ?
+                '⚠ 全端口扫描耗时较长，建议减小并发外的超时' :
+                '';
           }),
       );
 
@@ -944,7 +941,7 @@
               '<': '&lt;',
               '>': '&gt;',
               '"': '&quot;',
-              "'": '&#39;',
+              '\'': '&#39;',
             })[c],
         );
       }
@@ -1042,9 +1039,9 @@
         }
         rows.forEach((r) => {
           const ip = r.resolved_ip || r.host;
-          const clickable = r.alive
-            ? `<span class="ip-link" data-ip="${esc(ip)}" title="点击扫描此 IP 的端口">${esc(r.host)}</span>`
-            : esc(r.host);
+          const clickable = r.alive ?
+            `<span class="ip-link" data-ip="${esc(ip)}" title="点击扫描此 IP 的端口">${esc(r.host)}</span>` :
+            esc(r.host);
           const vendor = r.vendor || r.mac || '';
           h +=
             `<tr><td>${clickable}</td>` +

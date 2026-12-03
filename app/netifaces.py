@@ -4,6 +4,7 @@
 - Windows: 解析 ipconfig（兼容中英文输出与 GBK 编码）
 - Linux/macOS: 优先 `ip -4 -o addr`，回退 `ifconfig`
 """
+# pylint: disable=too-many-branches
 from __future__ import annotations
 
 import ipaddress

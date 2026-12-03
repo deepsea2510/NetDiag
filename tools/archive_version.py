@@ -130,7 +130,7 @@ def main() -> int:
 
     LOG.info(f"已归档 v{ver} -> {out}")
     LOG.info(f"  源码 {n_src} 个文件，发行产物 {n_dist} 个，合计 {len(entries)} 个文件 "
-          f"({manifest['total_bytes']/1048576:.1f} MB)")
+             f"({manifest['total_bytes']/1048576:.1f} MB)")
     LOG.info(f"  清单：{mpath}")
     return 0
 

@@ -58,6 +58,7 @@ def _projection(wql: str) -> list[str]:
             fields.append(part)
     return fields
 
+
 # 内置预设：字段明确列出，避免 SELECT * 产生超宽表格。
 BUILTIN_PRESETS: list[dict] = [
     {
@@ -721,7 +722,6 @@ def flatten(value) -> str:
         used += len(chunk)
 
     def walk(v) -> None:
-        nonlocal used
         if used >= MAX_FLATTEN_CHARS:
             return
         if v is None:

@@ -51,7 +51,7 @@ def _write_rules(path: str, rules: list[dict]) -> None:
 
 def _event(message: str = "hello", severity_pri: int = 13,
            host: str = "testhost", tag: str = "app") -> dict:
-    raw = (f"<{severity_pri}>Oct 11 22:14:15 {host} {tag}: {message}")
+    raw = f"<{severity_pri}>Oct 11 22:14:15 {host} {tag}: {message}"
     return s.parse_line(raw)
 
 

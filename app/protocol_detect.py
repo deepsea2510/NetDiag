@@ -2,6 +2,7 @@
 1) 知名端口映射表给出候选协议；
 2) 主动横幅抓取 / 协议探测确认，返回服务名与版本线索。
 """
+# pylint: disable=broad-exception-caught
 from __future__ import annotations
 
 import socket
@@ -32,6 +33,7 @@ def current_rules() -> fingerprint.Rules:
     if _RULES is None:
         _RULES = fingerprint.load()
     return _RULES
+
 
 # 知名端口 -> 协议名（用于快速标注 + 探测选路）
 WELL_KNOWN: dict[int, str] = {

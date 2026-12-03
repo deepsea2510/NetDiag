@@ -43,14 +43,14 @@ def main() -> int:
     ap.add_argument("--branch", default="main")
     args = ap.parse_args()
 
-    rc, out = run(["git", "remote"])
+    _rc, out = run(["git", "remote"])
     have = set(out.split())
     missing = [r for r in REMOTES if r not in have]
     if missing:
         LOG.info(f"缺少远程：{missing}（先 git remote add <name> <url>）")
         return 2
 
-    rc, out = run(["git", "status", "--porcelain"])
+    _rc, out = run(["git", "status", "--porcelain"])
     if out.strip():
         LOG.info("工作区有未提交改动，先提交再同步：")
         LOG.info("\n".join(out.splitlines()[:10]))

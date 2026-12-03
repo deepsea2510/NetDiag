@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import hashlib
 import hmac
-import struct
 
 # ---------------------------------------------------------------- AES
 _SBOX = bytes.fromhex(

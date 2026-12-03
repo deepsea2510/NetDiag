@@ -18,6 +18,7 @@
 - pattern: Python 正则，匹配时忽略大小写；version_group 为版本捕获组序号（默认 1）
 - priority: 数值越大越先匹配（默认 50）；ports 字段可为该服务标注建议端口
 """
+# pylint: disable=too-many-branches
 from __future__ import annotations
 
 import json

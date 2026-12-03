@@ -212,10 +212,13 @@ _EN: dict[str, str] = {
         "{}\nHostname from reverse DNS (PTR); suffix may be appended by the local resolver",
     "{}\n来自 DNS 反向解析（PTR）或内网探测":
         "{}\nHostname from reverse DNS (PTR) or LAN probing",
-    "主动探测，会向局域网发查询包（默认关闭）：\n· NetBIOS：对同网段在线主机发 UDP 137 查组名（等价 nbtstat -A），现代 Windows 多已关闭 NBT，命中率低；\n· mDNS：向 224.0.0.251 组播一次服务浏览，建立整段 IP → 主机名映射，NAS / 打印机 / 苹果设备命中率高。\n已有 DNS PTR 记录的主机不需要开启此项。":
-        "Active probing; sends LAN queries (off by default):\n· NetBIOS: UDP 137 to same-subnet live hosts (like nbtstat -A); NBT is disabled on most modern Windows, so hit rate is low.\n· mDNS: one multicast browse to 224.0.0.251 builds an IP -> hostname map for the whole segment; good for NAS / printers / Apple devices.\nHosts with a DNS PTR record do not need this.",
+    "主动探测，会向局域网发查询包（默认关闭）：\n· NetBIOS：对同网段在线主机发 UDP 137 查组名（等价 nbtstat -A），现代 Windows 多已关闭 NBT，命中率低；\n· mDNS：向 "
+    "224.0.0.251 组播一次服务浏览，建立整段 IP → 主机名映射，NAS / 打印机 / 苹果设备命中率高。\n已有 DNS PTR 记录的主机不需要开启此项。":
+        "Active probing; sends LAN queries (off by default):\n· NetBIOS: UDP 137 to same-subnet live hosts "
+        "(like nbtstat -A); NBT is disabled on most modern Windows, so hit rate is low.\n· mDNS: one multicast "
+        "browse to 224.0.0.251 builds an IP -> hostname map for the whole segment; good for NAS / printers / "
+        "Apple devices.\nHosts with a DNS PTR record do not need this.",
     "mDNS 服务浏览（组播）得到的主机名": "Hostname from mDNS service browsing",
-    "反向解析（PTR）得到的主机名": "Hostname from reverse lookup (PTR)",
     "网络设备": "Network device", "嵌入式": "Embedded", "本机": "Local host",
     "未在厂商库中，可外挂 oui.json 补全":
         "Not in the vendor database; add oui.json to extend",
@@ -344,7 +347,8 @@ _EN: dict[str, str] = {
         "When the current database reaches this size a new one starts; 0 disables sharding (old shards stay and remain "
         "searchable)",
     "SQLite 驱动内置；其余驱动随发行版打包（ODBC 方式还需目标机装对应 ODBC 驱动）。":
-        "SQLite driver is built-in; other drivers ship with the release (ODBC also needs the matching ODBC driver installed).",
+        "SQLite driver is built-in; other drivers ship with the release (ODBC "
+        "also needs the matching ODBC driver installed).",
     "SQLite 可在此填路径；其它数据库用下方连接参数":
         "SQLite: fill the path here; other databases: use the connection fields below",
     "Oracle 可填 host:port/service；通用 ODBC 可填完整连接串":
@@ -412,7 +416,8 @@ _EN.update({
     "把当前扫描结果导出为 CSV / JSON 报告":
         "Export the current scan results as a CSV / JSON report",
     "按 IP 顺序：按 IP 数值升序（…1.9 排在 …1.10 前面）\n在线优先：在线的排前面，同组内仍按 IP 顺序\n延迟从低到高：按平均延迟排序，无响应的排在最后":
-        "By IP order: numeric ascending (…1.9 before …1.10)\nOnline first: online hosts first, still by IP order\nLatency ascending: by average latency, no-response hosts last",
+        "By IP order: numeric ascending (…1.9 before …1.10)\nOnline first: online hosts first, still by "
+        "IP order\nLatency ascending: by average latency, no-response hosts last",
     "支持 A / AAAA / CNAME / MX / TXT / NS / SOA / PTR / SRV":
         "Supports A / AAAA / CNAME / MX / TXT / NS / SOA / PTR / SRV",
     "支持 单 IP / 域名 / CIDR 网段 / 起止范围\n网段会自动跳过网络地址与广播地址（如 /24 只探测 254 个）":
@@ -424,8 +429,10 @@ _EN.update({
         "View built-in service fingerprints, select external JSON rule files, or test banner matching",
     "管理内置 WMI 预设与外挂 JSON 规则":
         "Manage built-in WMI presets and external JSON rules",
-    "给非标准端口指定协议，优先级高于端口表与服务名。\n支持的协议：ftp ssh telnet rdp smtp smtps http https mysql postgres\nredis mongodb es memcached docker smb vnc snmp":
-        "Map non-standard ports to protocols; overrides the port table and service names.\nSupported: ftp ssh telnet rdp "
+    "给非标准端口指定协议，优先级高于端口表与服务名。\n支持的协议：ftp ssh telnet rdp smtp smtps http https mysql "
+    "postgres\nredis mongodb es memcached docker smb vnc snmp":
+        "Map non-standard ports to protocols; overrides the port table and "
+        "service names.\nSupported: ftp ssh telnet rdp "
         "smtp smtps http https mysql postgres\nredis mongodb es memcached docker smb vnc snmp",
     "自定义强调色、背景色与文字色":
         "Custom accent, background and text colors",
@@ -434,8 +441,14 @@ _EN.update({
         "permission (admin or Distributed COM Users recommended)",
     "重新枚举本机网卡 IPv4 地址":
         "Re-enumerate local NIC IPv4 addresses",
-    "默认关闭。勾选后对开放端口用字典尝试登录 / 检测未授权访问：\nFTP、SSH、Telnet、RDP、SMTP、HTTP(S) Basic 与登录表单、MySQL、\nPostgreSQL、Redis、MongoDB、Elasticsearch、Memcached、Docker API、\nVNC、SMB、SNMP\n字典可在「探测设置…」里编辑并引用外挂字典文件。\n只读探测，命中即停；请仅对已授权资产使用":
-        "Default off. When checked, open ports are probed with dictionaries for login / unauthorized access:\nFTP, SSH, Telnet, RDP, SMTP, HTTP(S) Basic and login forms, MySQL,\nPostgreSQL, Redis, MongoDB, Elasticsearch, Memcached, Docker API,\nVNC, SMB, SNMP\nEdit dictionaries in \"Probe Settings…\" and reference external dictionary files.\nRead-only probing, stops on first hit; use only on assets you are authorized to test",
+    "默认关闭。勾选后对开放端口用字典尝试登录 / 检测未授权访问：\nFTP、SSH、Telnet、RDP、SMTP、HTTP(S) Basic "
+    "与登录表单、MySQL、\nPostgreSQL、Redis、MongoDB、Elasticsearch、Memcached、Docker "
+    "API、\nVNC、SMB、SNMP\n字典可在「探测设置…」里编辑并引用外挂字典文件。\n只读探测，命中即停；请仅对已授权资产使用":
+        "Default off. When checked, open ports are probed with dictionaries for login / unauthorized access:\nFTP, SSH,"
+        " "
+        "Telnet, RDP, SMTP, HTTP(S) Basic and login forms, MySQL,\nPostgreSQL, Redis, MongoDB, Elasticsearch, "
+        "Memcached, Docker API,\nVNC, SMB, SNMP\nEdit dictionaries in \"Probe Settings…\" and reference external "
+        "dictionary files.\nRead-only probing, stops on first hit; use only on assets you are authorized to test",
     "默认只监听本机；接收网络设备日志时选本机网卡 IP（只在该网卡收包），或选 0.0.0.0（所有网卡）。该服务无认证，请勿在不可信网络开放。":
         "Listens on localhost by default; for network device logs pick a local NIC IP (captures on that NIC only), or "
         "0.0.0.0 (all NICs). This service has no authentication; do not expose it on untrusted networks.",
@@ -465,7 +478,8 @@ _EN.update({
     "例：SSH-2.0-OpenSSH_9.2p1 Debian-2\n或：HTTP/1.1 200 OK\\nServer: nginx/1.24.0":
         "e.g. SSH-2.0-OpenSSH_9.2p1 Debian-2\nor: HTTP/1.1 200 OK\\nServer: nginx/1.24.0",
     "先选底色，再挑强调色；背景 / 卡片 / 文字色不勾选就沿用主题默认。":
-        "Pick the base color first, then the accent; unchecked background / card / text colors follow the theme default.",
+        "Pick the base color first, then the accent; unchecked background / "
+        "card / text colors follow the theme default.",
     "自定义": "Custom",
     "森绿": "Forest Green", "湖蓝": "Lake Blue", "靛紫": "Indigo",
     "暖橙": "Warm Orange", "玫红": "Rose", "青灰": "Teal Gray",
@@ -516,11 +530,17 @@ _EN.update({
     "防火墙 / VPN / 安全设备": "Firewalls / VPN / security devices",
     # —— 弱口令对话框介绍 ——
     "支持 <b>账号:口令</b>、<b>账号,口令</b>、Tab 分隔，以及<b>只有口令</b>的行（按「账号池 × 口令」展开，账号池取前 12 个账号）；每行 # 起始为注释。文件可直接拖进列表。":
-        "Supports <b>user:pass</b>, <b>user,pass</b>, tab-separated, and <b>password-only</b> lines (expanded as \"user pool × password\", pool takes the first 12 users); lines starting with # are comments. Files can be dragged into the list.",
+        "Supports <b>user:pass</b>, <b>user,pass</b>, tab-separated, and <b>password-only</b> "
+        "lines (expanded as \"user pool × password\", pool takes the first 12 users); lines "
+        "starting with # are comments. Files can be dragged into the list.",
     "每行一条，格式 <b>账号:口令</b>；空口令写成 <b>admin:</b>，以 # 开头的行为注释。\n命中即停。部分设备有<b>账户锁定</b>策略，字典越大越可能触发锁定，请只对已授权资产使用。":
-        "One entry per line, format <b>user:pass</b>; empty password as <b>admin:</b>; lines starting with # are comments.\nStops on first hit. Some devices enforce <b>account lockout</b>; larger dictionaries are more likely to trigger it — use only on assets you are authorized to test.",
+        "One entry per line, format <b>user:pass</b>; empty password as <b>admin:</b>; lines starting with # are "
+        "comments.\nStops on first hit. Some devices enforce <b>account lockout</b>; larger dictionaries are more "
+        "likely to trigger it — use only on assets you are authorized to test.",
     "表单登录会先用一个错误口令记录失败特征，再逐个尝试；命中为「登录成功」而非「页面有变化」，仍建议人工复核一次。JS 渲染、走后端接口登录的页面（如多数新版路由器）无法自动识别表单。":
-        "Form login first records the failure signature with a wrong password, then tries each candidate; a hit means \"login succeeded\", not just \"page changed\" — manual verification is still advised. JS-rendered pages or backend-API logins (like many new routers) cannot be auto-detected as forms.",
+        "Form login first records the failure signature with a wrong password, then tries each candidate; a hit means "
+        "\"login succeeded\", not just \"page changed\" — manual verification is still advised. JS-rendered pages or "
+        "backend-API logins (like many new routers) cannot be auto-detected as forms.",
     "勾选 = 本次参与联合引用；可把 .txt / .csv / .dic 文件直接拖到这里":
         "Checked = join the combined reference this run; drag .txt / .csv / .dic files here",
     "把文件里的 账号:口令 复制进上方编辑框（纯口令行不复制）":
@@ -538,7 +558,8 @@ _EN.update({
         "Built-in <b>{}</b> · MIB <b>{}</b> ({} modules) · Custom <b>{}</b>",
     "已导入模块：{}": "Imported modules: {}",
     "名称优先级：自定义 &gt; MIB &gt; 内置；导入后可在「起始 OID」里直接填对象名（如 sysUpTime 或 laLoad.1）":
-        "Name priority: Custom &gt; MIB &gt; built-in; after import you can enter object names directly in \"Start OID\" (e.g. sysUpTime or laLoad.1)",
+        "Name priority: Custom &gt; MIB &gt; built-in; after import you can enter object "
+        "names directly in \"Start OID\" (e.g. sysUpTime or laLoad.1)",
     "尚未导入": "None imported yet",
     "读取映射库失败：{}": "Failed to read mapping store: {}",
     "存储位置：{}": "Store path: {}",
@@ -1201,7 +1222,7 @@ def fit_table_columns(root: QWidget) -> None:
         tables = root.findChildren(QTableWidget)
     except Exception:  # pylint: disable=broad-except
         LOG.debug("findChildren failed", exc_info=True)
-        return
+        tables = []
     for t in tables:
         try:
             fm = t.fontMetrics()

@@ -8,6 +8,7 @@
 - 支持 `{ parent 1 }`、`{ 1 3 6 1 4 1 9 9 1 }`、`{ iso org(3) dod(6) 1 }` 三种写法
 - 跨模块依赖：父节点来自其他 MIB 时，靠调用方传入已解析符号表（known）逐步收敛
 """
+# pylint: disable=broad-exception-caught
 from __future__ import annotations
 
 import re

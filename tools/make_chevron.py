@@ -46,7 +46,7 @@ def draw(color: str) -> QImage:
 
 
 def main() -> int:
-    app = QGuiApplication.instance() or QGuiApplication([])   # noqa: F841  QPainter 需要
+    _app = QGuiApplication.instance() or QGuiApplication([])   # QPainter 需要
     os.makedirs(ASSETS, exist_ok=True)
     for name, color in COLORS.items():
         path = os.path.join(ASSETS, name)

@@ -192,7 +192,7 @@ def main():
     ap.add_argument("--preview", action="store_true", help="额外输出一张尺寸对照预览图")
     args = ap.parse_args()
 
-    app = QGuiApplication.instance() or QGuiApplication(sys.argv[:1])
+    _app = QGuiApplication.instance() or QGuiApplication(sys.argv[:1])
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
 

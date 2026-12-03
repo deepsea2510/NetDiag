@@ -6,6 +6,7 @@
 
 Windows 上默认走原生，不可用时自动回退系统命令。
 """
+# pylint: disable=broad-exception-caught
 from __future__ import annotations
 
 import os
@@ -14,7 +15,7 @@ import re
 import subprocess
 import time
 import concurrent.futures as cf
-from dataclasses import dataclass, asdict, field
+from dataclasses import dataclass, asdict
 from typing import Callable, Optional
 
 from app import icmp_native

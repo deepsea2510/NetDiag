@@ -647,19 +647,19 @@ class _Session:
     @staticmethod
     def _auth_field_offset(packet: bytes) -> int:
         """定位 msgAuthenticationParameters 的内容偏移（用于计算 / 校验 HMAC）。"""
-        tag, start, _end = _read_tlv(packet, 0)
+        _, start, _end = _read_tlv(packet, 0)
         pos = start
-        tag, s, e = _read_tlv(packet, pos)
+        _, _, e = _read_tlv(packet, pos)
         pos = e            # msgVersion
-        tag, s, e = _read_tlv(packet, pos)
+        _, _, e = _read_tlv(packet, pos)
         pos = e            # msgGlobalData
-        tag, us, ue = _read_tlv(packet, pos)                   # msgSecurityParameters
-        tag, ss, se = _read_tlv(packet, us)
+        _, us, _ = _read_tlv(packet, pos)                      # msgSecurityParameters
+        _, ss, _ = _read_tlv(packet, us)
         q = ss
         for _ in range(4):                                     # engineID / boots / time / user
-            tag, s, e = _read_tlv(packet, q)
+            _, _, e = _read_tlv(packet, q)
             q = e
-        tag, s, e = _read_tlv(packet, q)                       # authentication parameters
+        _, s, _ = _read_tlv(packet, q)                         # authentication parameters
         return s
 
     def _engine_clock(self) -> tuple[int, int]:
@@ -803,13 +803,13 @@ class _Session:
             if not hmac.compare_digest(expect, received):
                 auth_error = "认证失败：响应摘要不匹配（检查认证密码 / 认证算法）"
 
-        tag, ss, se = _read_tlv(payload, 0)
+        tag, ss, _ = _read_tlv(payload, 0)
         if tag != T_SEQUENCE:
             raise SnmpError("scopedPDU 格式不正确")
         p = ss
-        tag, cs, ce = _read_tlv(payload, p)
+        tag, _, ce = _read_tlv(payload, p)
         p = ce                   # contextEngineID
-        tag, cs, ce = _read_tlv(payload, p)
+        tag, _, ce = _read_tlv(payload, p)
         p = ce                   # contextName
         msg = self._parse_pdu(payload, p)
         msg["msg_id"] = msg_id

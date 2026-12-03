@@ -347,7 +347,7 @@ class _PgScramHandler(socketserver.StreamRequestHandler):
         head = self.rfile.read(4)
         if len(head) < 4:
             return
-        body = self.rfile.read(struct.unpack(">I", head)[0] - 4)
+        self.rfile.read(struct.unpack(">I", head)[0] - 4)
         self.wfile.write(_pg_msg(b"R", struct.pack(">I", 10) + b"SCRAM-SHA-256\x00\x00"))
         h = self.rfile.read(5)
         if len(h) < 5:

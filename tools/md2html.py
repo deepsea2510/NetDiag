@@ -6,6 +6,7 @@
 用法：
     python tools/md2html.py docs/xxx.md docs/xxx.html "文档标题"
 """
+# pylint: disable=too-many-branches
 from __future__ import annotations
 
 import html

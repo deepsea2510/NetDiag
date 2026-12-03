@@ -4,6 +4,7 @@
 可指定 DNS 服务器与超时；使用原始 DNS 报文查询，输出完整 dig 风格详情
 （HEADER / flags / QUESTION / ANSWER / AUTHORITY / ADDITIONAL / Query time / SERVER / MSG SIZE）。
 """
+# pylint: disable=broad-exception-caught
 from __future__ import annotations
 
 import datetime

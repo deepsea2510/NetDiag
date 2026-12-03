@@ -503,15 +503,16 @@ def main() -> int:
         # 交接副本不再二次提权，避免「提权→复制→再提权」打转
         if handoff:
             log("副本没有管理员权限，放弃")
-            ui.message_box(L("no_admin", path=target),
-                           L("uninst_title"), ui.MB_OK | ui.MB_ICONERROR)
+            ui.message_box(
+                L("no_admin", path=target), L("uninst_title"),
+                ui.MB_OK | ui.MB_ICONERROR)
             return 4
         if ui.relaunch_elevated("/ELEVATED /CONFIRMED"):
             log("已请求管理员权限，交接给提权实例")
             return 0
         log("提权被拒绝")
         ui.message_box(L("no_admin", path=target),
-                           L("uninst_title"), ui.MB_OK | ui.MB_ICONERROR)
+                       L("uninst_title"), ui.MB_OK | ui.MB_ICONERROR)
         return 4
 
     # 关键一步：卸载器自己就在安装目录里时，先把自身搬到 %TEMP% 再动手。

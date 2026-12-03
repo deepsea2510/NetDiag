@@ -4,6 +4,7 @@
 内联样式字面量重映射、语义胶囊配色。
 运行：python -m unittest test_theme -v
 """
+# pylint: disable=broad-exception-caught
 from __future__ import annotations
 
 import json

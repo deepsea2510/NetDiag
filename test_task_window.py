@@ -6,6 +6,7 @@
   - 每个任务都恰好回调一次进度，done 从 1 递增到 total；
   - cancel() 能立即中止且不会挂死。
 """
+# pylint: disable=broad-exception-caught
 from __future__ import annotations
 
 import threading

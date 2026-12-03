@@ -73,6 +73,7 @@ def _risky_regex(pattern: str) -> bool:
     """返回 True 表示正则存在潜在灾难性回溯，拒绝加载。"""
     return bool(_REDOS_RE.search(str(pattern)))
 
+
 _PRI_RE = re.compile(r"^<(\d+)>(.*)$", re.S)
 _3164_RE = re.compile(
     r"^([A-Za-z]{3})\s+(\d{1,2})\s+(\d{2}:\d{2}:\d{2})\s+(\S+)\s*(.*)$"
@@ -710,18 +711,10 @@ class _ShardStore:
         with self._lock:
             try:
                 total = self._conn.execute("SELECT COUNT(*) FROM events").fetchone()[0]
-                by_sev = {
-                    row[0]: row[1]
-                    for row in self._conn.execute(
-                        "SELECT severity, COUNT(*) FROM events GROUP BY severity"
-                    )
-                }
-                by_cat = {
-                    row[0]: row[1]
-                    for row in self._conn.execute(
-                        "SELECT category, COUNT(*) FROM events GROUP BY category"
-                    )
-                }
+                sev_sql = "SELECT severity, COUNT(*) FROM events GROUP BY severity"
+                cat_sql = "SELECT category, COUNT(*) FROM events GROUP BY category"
+                by_sev = {row[0]: row[1] for row in self._conn.execute(sev_sql)}
+                by_cat = {row[0]: row[1] for row in self._conn.execute(cat_sql)}
             except sqlite3.Error:
                 return {"total": 0, "severity": {}, "category": {}}
         return {"total": total, "severity": by_sev, "category": by_cat}

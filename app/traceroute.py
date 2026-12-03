@@ -106,7 +106,7 @@ def traceroute(target, max_hops=30, timeout_ms=1000, resolve=False,
     cmd = _command(str(target), max_hops, timeout_ms, resolve)
     flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if IS_WINDOWS else 0
     try:
-        proc = subprocess.Popen(
+        proc = subprocess.Popen(  # pylint: disable=consider-using-with
             cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
             creationflags=flags,
         )

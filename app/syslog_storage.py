@@ -833,9 +833,9 @@ class DatabaseSink:
     def _init_table(self) -> None:
         cols = []
         for name in COLUMNS:
-            typ = "VARCHAR(255)" if name in ("time", "received", "host", "facility",
-                                              "severity", "tag", "pid", "category",
-                                              "format", "matched") else self._text_type()
+            typ = "VARCHAR(255)" if name in (
+                "time", "received", "host", "facility", "severity", "tag", "pid",
+                "category", "format", "matched") else self._text_type()
             cols.append(f"{name} {typ}")
         sql = f"CREATE TABLE IF NOT EXISTS {self.table} ({', '.join(cols)})"
         with self._lock:
@@ -991,6 +991,25 @@ def create_sink(cfg: dict):
     raise StorageError(f"未知存储模式：{cfg['mode']}")
 
 
+# 连接失败关键字 → 归因分类。拆成常量后，判定处只保留一句单行条件。
+_NET_HINTS = ("timed out", "timeout", "refused", "unreachable", "10061", "2003",
+              "08001", "连接超时", "网络不可达", "无法连接", "sql server 不存在",
+              "服务器不存在")
+_AUTH_HINTS = ("access denied", "authentication failed", "password authentication failed",
+               "invalid username", "ora-01017", "login failed", "用户名或密码", "用户或密码")
+_SCHEMA_HINTS = ("no such column", "unknown column", "invalid column name", "ora-00904",
+                 "字段不匹配", "column")
+_PERMISSION_HINTS = ("permission denied", "insufficient privilege", "ora-01031",
+                     "create table", "创建数据表失败", "insufficient permissions")
+_DATABASE_HINTS = ("unknown database", "invalid catalog name", "ora-12514",
+                   "数据库不存在", "无法打开数据库", "does not exist")
+
+
+def _has_any(text: str, words: tuple[str, ...]) -> bool:
+    """text 是否包含 words 中任意一个关键字。"""
+    return any(word in text for word in words)
+
+
 def diagnose_connection(cfg: dict) -> dict:
     """连接预检：返回结构化原因、修复建议，并确保失败信息不带口令。"""
     cfg = normalize_config(cfg)
@@ -1007,25 +1026,17 @@ def diagnose_connection(cfg: dict) -> dict:
             code, advice = "dsn_missing", "检查 DSN 名称是否在目标机系统 DSN / 用户 DSN 中注册。"
         elif "odbc driver" in low or "odbc 驱动" in low:
             code, advice = "driver_missing", "安装 Microsoft ODBC Driver 17 或对应数据库 ODBC 驱动。"
-        elif any(k in low for k in ("timed out", "timeout", "refused", "unreachable",
-                                    "10061", "2003", "08001", "连接超时", "网络不可达",
-                                    "无法连接", "sql server 不存在", "服务器不存在")):
+        elif _has_any(low, _NET_HINTS):
             code, advice = "network", "检查主机、端口、防火墙和数据库监听地址。"
-        elif any(k in low for k in ("access denied", "authentication failed",
-                                    "password authentication failed", "invalid username",
-                                    "ora-01017", "login failed", "用户名或密码", "用户或密码")):
+        elif _has_any(low, _AUTH_HINTS):
             code, advice = "auth_failed", "核对用户名、口令或认证方式；不要用管理员口令作为应用账号。"
-        elif any(k in low for k in ("no such column", "unknown column", "invalid column name",
-                                    "ora-00904", "字段不匹配", "column")):
+        elif _has_any(low, _SCHEMA_HINTS):
             code, advice = "schema_mismatch", (
                 "表已存在但字段不匹配；请备份后由 DBA 调整，程序不会自动改表。")
-        elif any(k in low for k in ("permission denied", "insufficient privilege",
-                                    "ora-01031", "create table", "创建数据表失败",
-                                    "insufficient permissions")):
+        elif _has_any(low, _PERMISSION_HINTS):
             code, advice = "permission", (
                 "点“生成初始化 SQL…”获取授权脚本；也可让 DBA 预建表后只授予增删改查权限。")
-        elif any(k in low for k in ("unknown database", "invalid catalog name", "ora-12514",
-                                    "数据库不存在", "无法打开数据库", "does not exist")):
+        elif _has_any(low, _DATABASE_HINTS):
             code, advice = "database_missing", (
                 "点“生成初始化 SQL…”创建目标库 / Schema，或让 DBA 授权后重试。")
         else:

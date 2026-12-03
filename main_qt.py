@@ -3,7 +3,8 @@
 直接调用 app/ 下的引擎模块（纯 Python 逻辑），无 HTML / WebView / HTTP 层。
 """
 from __future__ import annotations
-# pylint: disable=broad-exception-caught,disallowed-name,invalid-name,line-too-long,protected-access,too-many-arguments,too-many-branches,unnecessary-lambda
+# pylint: disable=broad-exception-caught,disallowed-name,invalid-name,line-too-long
+# pylint: disable=protected-access,too-many-arguments,too-many-branches,unnecessary-lambda
 import logging
 LOG = logging.getLogger(__name__)
 
@@ -672,11 +673,14 @@ class OidManagerDialog(QDialog):
             self.info.setText(i18n.T("读取映射库失败：{}").format(exc))
             return
         mods = i18n.SEP().join(f"{m['module']}（{m['count']}）" for m in st["modules"]) or i18n.T("尚未导入")
+        priority_hint = i18n.T(
+            "名称优先级：自定义 &gt; MIB &gt; 内置；导入后可在「起始 OID」里直接填对象名"
+            "（如 sysUpTime 或 laLoad.1）")
         self.info.setText(
             i18n.T("内置 <b>{}</b> 条 · MIB <b>{}</b> 条（{} 个模块） · 自定义 <b>{}</b> 条").format(
                 st['builtin'], st['mib'], len(st['modules']), st['custom']) + "<br>"
             f"<span style='color:#6f8179'>{i18n.T('已导入模块：{}').format(mods)}</span><br>"
-            f"<span style='color:#6f8179'>{i18n.T('名称优先级：自定义 &gt; MIB &gt; 内置；导入后可在「起始 OID」里直接填对象名（如 sysUpTime 或 laLoad.1）')}</span>")
+            f"<span style='color:#6f8179'>{priority_hint}</span>")
         self.info.setToolTip(i18n.T("存储位置：{}").format(oid_store.store_path()))
         self._fill_table()
 
@@ -1492,7 +1496,6 @@ class WeakCredDialog(QDialog):
         self.accept()
 
 
-
 class ColorSwatchButton(QPushButton):
     """颜色色块按钮：显示当前色值，点一下弹系统取色器。"""
 
@@ -2176,10 +2179,12 @@ class MainWindow(QMainWindow):
         i18n.retranslate_widget(self)      # 再整体重翻译静态文案与下拉项
         i18n.fit_table_columns(self)       # 表头变长后重新保证列宽
         self._lang_menu.setTitle("Language" if lang == i18n.EN else "语言/Language")
-        msg = ("Interface language switched to English. A few dynamically "
-               "generated status messages may still appear in Chinese in "
-               "this version.") if lang == i18n.EN else \
-              "界面语言已切换为简体中文。"
+        if lang == i18n.EN:
+            msg = ("Interface language switched to English. A few dynamically "
+                   "generated status messages may still appear in Chinese in "
+                   "this version.")
+        else:
+            msg = "界面语言已切换为简体中文。"
         QMessageBox.information(self, i18n.T("提示"), msg)
 
     def _refresh_dynamic_texts(self) -> None:
@@ -3963,8 +3968,8 @@ class MainWindow(QMainWindow):
 
     def _sync_weak_dict_tip(self):
         """把当前字典规模写进「探测设置…」的提示里，免得每次都要打开对话框确认。"""
-        plan = self.weak_plan or weakpass.build_creds(self.weak_base, self.weak_dicts,
-                                                     self.weak_dict_mode)
+        plan = self.weak_plan or weakpass.build_creds(
+            self.weak_base, self.weak_dicts, self.weak_dict_mode)
         lines = [i18n.T("字典（含按资产类型的预设）、外挂字典文件与 Web 登录探测参数"),
                  plan.summary()]
         if self.weak_dicts:
@@ -4490,9 +4495,12 @@ class MainWindow(QMainWindow):
         self._filter_table(self.syslog_table, self.syslog_filter.text(), {1, 3, 6, 7})
 
     def _export_syslog(self):
-        if not self._export_table("syslog", "Syslog 日志", self.syslog_table, {
-            "监听": f"{self.syslog_proto.currentText()} {self._syslog_bind_addr() or '-'}:{self.syslog_port.value()}",
-            "规则": f"{self.syslog_rules.count} 条"}):
+        bind = self._syslog_bind_addr() or '-'
+        extra = {
+            "监听": f"{self.syslog_proto.currentText()} {bind}:{self.syslog_port.value()}",
+            "规则": f"{self.syslog_rules.count} 条",
+        }
+        if not self._export_table("syslog", "Syslog 日志", self.syslog_table, extra):
             return
         # 实时表格导出只含当前显示的行；历史请用「历史查询…」
         QMessageBox.information(
@@ -4680,8 +4688,8 @@ class MainWindow(QMainWindow):
         self.dig_table.setRowCount(0)
         self.dig_table.setSortingEnabled(False)
         self.dig_detail.clear()
-        self.dig_stats.setText(i18n.F("正在查询 {} {} ...", domain,
-                                          self.dig_rtype.currentText()))
+        self.dig_stats.setText(i18n.F(
+            "正在查询 {} {} ...", domain, self.dig_rtype.currentText()))
         self._set_running("dig", True)
         w = DigWorker(domain, self.dig_rtype.currentText(), self.dig_server.text(),
                       self.dig_timeout.value())
@@ -5089,7 +5097,7 @@ class MainWindow(QMainWindow):
     def _detect_nets(self):
         try:
             nets = local_networks()
-        except Exception as exc:
+        except Exception:
             self.net_hint.setText(i18n.T("识别失败"))
             return
         self.net_select.clear()
@@ -5135,10 +5143,10 @@ class MainWindow(QMainWindow):
         btn = QPushButton("Ping 结果 ▾")
         btn.setObjectName("preset")
         btn.setMinimumWidth(96)          # 英文 "Ping Results ▾" 比中文长，不能写死
-        btn.setToolTip(i18n.F("从批量 Ping 的在线结果中选一个 IP 填入{}目标",
-                             i18n.T(kind)))
-        btn.clicked.connect(lambda _=False, b=btn, e=line_edit, k=kind:
-                            self._show_ping_picker(b, e, k))
+        btn.setToolTip(i18n.F(
+            "从批量 Ping 的在线结果中选一个 IP 填入{}目标", i18n.T(kind)))
+        btn.clicked.connect(
+            lambda _=False, b=btn, e=line_edit, k=kind: self._show_ping_picker(b, e, k))
         hl.addWidget(btn)
         return box
 

@@ -14,7 +14,7 @@ WS = "ws://127.0.0.1:8899/ws"
 
 def post(path, payload):
     data = json.dumps(payload).encode()
-    req = urllib.request.Request(BASE + path, data=data, headers={"Content-Type": "application/json"})
+    req = urllib.request.Request(f"{BASE}{path}", data=data, headers={"Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=30) as r:
         return json.loads(r.read())
 
@@ -33,7 +33,7 @@ async def test_ws(action, payload):
 
 def main():
     # 首页
-    with urllib.request.urlopen(BASE + "/", timeout=5) as r:
+    with urllib.request.urlopen(f"{BASE}/", timeout=5) as r:
         html = r.read().decode()
     assert "NetDiag" in html
     LOG.info("[OK] 首页 HTML 加载成功")

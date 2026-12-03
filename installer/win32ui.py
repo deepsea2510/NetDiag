@@ -332,17 +332,18 @@ class Form:
         return user32.MessageBoxW(self.hwnd, text, caption, flags | MB_SETFOREGROUND)
 
     # ---- 消息泵
-    def pump(self, milliseconds: int = 0) -> None:  # pylint: disable=no-self-use
+    def pump(self, milliseconds: int = 0) -> bool:  # pylint: disable=no-self-use
+        """处理当前消息队列；收到 WM_QUIT 返回 False，调用方据此决定是否退出。"""
         msg = wt.MSG()
         end = _tick() + milliseconds
         while True:
             while user32.PeekMessageW(ctypes.byref(msg), None, 0, 0, 1):  # PM_REMOVE
                 if msg.message == 0x0012:  # WM_QUIT
-                    raise SystemExit(0)  # pylint: disable=consider-using-sys-exit
+                    return False
                 user32.TranslateMessage(ctypes.byref(msg))
                 user32.DispatchMessageW(ctypes.byref(msg))
             if milliseconds <= 0 or _tick() >= end:
-                return
+                return True
             ctypes.windll.kernel32.Sleep(10)
 
     def run(self) -> int:  # pylint: disable=no-self-use

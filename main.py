@@ -70,7 +70,7 @@ def run_desktop(port: int) -> None:
                 break
         except OSError:
             time.sleep(0.1)
-    window = webview.create_window(
+    webview.create_window(
         "NetDiag 网络诊断工具",
         f"http://127.0.0.1:{port}",
         width=1240, height=860, min_size=(900, 600),
@@ -92,5 +92,6 @@ if __name__ == "__main__":
         main()
     except Exception:
         traceback.print_exc()
-        traceback.print_exc(file=sys.__stderr__) if sys.__stderr__ else None
+        if sys.__stderr__:
+            traceback.print_exc(file=sys.__stderr__)
         raise

@@ -138,8 +138,15 @@ def user_dir() -> str:
     return os.path.join(base, "Programs", "NetDiag")
 
 
-def _write_uninstall_key(root: int, target: str, exe: str, uninst: str, size_kb: int,
-                        str_extra: dict, dword_extra: dict) -> None:
+def _write_uninstall_key(
+    root: int,
+    target: str,
+    exe: str,
+    uninst: str,
+    size_kb: int,
+    str_extra: dict,
+    dword_extra: dict,
+) -> None:
     """写一组卸载信息。失败抛 OSError，由调用方决定是否换 HKCU。"""
     with winreg.CreateKeyEx(root, REG_UNINST, 0, KEY_WRITE64) as k:
         winreg.SetValueEx(k, "DisplayName", 0, winreg.REG_SZ, APP_NAME)
