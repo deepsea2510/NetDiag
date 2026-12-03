@@ -2,6 +2,18 @@
 
 本文件记录 NetDiag 各版本的重要变更，格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本按时间倒序排列。
 
+## [v10.14.1] - 2026-12-03
+
+### 修复
+- **路由追踪状态判定**：删除未使用的 `timed_out` 死代码；保留「有响应即 ok，丢包由 loss 表达」的正确语义，避免把含 timeout 字样的有响应跳误判为超时。
+- **Telnet 弱口令重置原因回显**：连接被重置时，将具体原因写入结果详情——全组重置显示 `已试 N 组（连接被重置：<原因>）`，部分重置追加 `（X 组被拒，Y 组连接重置：<原因>）`，便于定位防火墙 / fail2ban。
+
+### 验证与发布
+- 10 项回归测试全通过（weakpass / task_window / i18n / v104 / security_regression / installer_retry / syslog / wmi / theme / theme_gui）。
+- Gitee 与 GitHub 同步发布 v10.14.1 源码与安装包。
+
+[v10.14.1]: https://github.com/deepsea2510/NetDiag/releases/tag/v10.14.1
+
 ## [v10.14.0] - 2026-11-30
 
 ### 稳定性与性能
