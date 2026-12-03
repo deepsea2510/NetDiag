@@ -17,6 +17,7 @@
 from __future__ import annotations
 # pylint: disable=all
 
+import concurrent.futures as cf
 import csv
 import ctypes
 import gzip
@@ -539,6 +540,293 @@ def os_of(ttl: Optional[int]) -> tuple[str, int]:
 
 
 # ---------------------------------------------------------------------------
+# 主机名反查：PTR（DNS 反向解析，零发包）与 NetBIOS（主动探测，需显式开启）
+#
+#   PTR      —— 查本机 DNS 服务器的 in-addr.arpa，只问 DNS、不碰目标主机，
+#               符合本模块「零发包」原则，默认开启（随 identify 一起）。
+#   NetBIOS  —— 对目标主机发 UDP 137 查询 <00> 组名（等价 nbtstat -A），
+#               是「有源探测」，仅在用户显式勾选时启用，且只对同网段在线主机。
+# ---------------------------------------------------------------------------
+_HOSTNAME_CACHE: dict[str, str] = {}     # ip -> hostname（"" 表示已查过、无结果）
+_HOSTNAME_CACHE_LOCK = threading.Lock()
+_HOSTS_MAP: dict[str, str] = {}          # hosts 文件快照
+_HOSTS_AT = 0.0
+_NB_CACHE: dict[str, str] = {}
+_NB_CACHE_LOCK = threading.Lock()
+
+
+def _hosts_file_map() -> dict[str, str]:
+    """本机 hosts 文件里的 IP → 主机名（带 60s 缓存，文件很小，读一次即可）。"""
+    global _HOSTS_AT
+    now = time.time()
+    with _HOSTNAME_CACHE_LOCK:
+        if _HOSTS_MAP and (now - _HOSTS_AT) < 60.0:
+            return _HOSTS_MAP
+
+    mapping: dict[str, str] = {}
+    path = (r"C:\Windows\System32\drivers\etc\hosts" if IS_WINDOWS
+            else "/etc/hosts")
+    try:
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            for line in fh:
+                line = line.split("#", 1)[0].strip()
+                if not line:
+                    continue
+                parts = line.split()
+                if len(parts) >= 2:
+                    mapping.setdefault(parts[0], parts[1])
+    except OSError:
+        mapping = {}
+
+    with _HOSTNAME_CACHE_LOCK:
+        _HOSTS_MAP.clear()
+        _HOSTS_MAP.update(mapping)
+        _HOSTS_AT = now
+        return dict(_HOSTS_MAP)
+
+
+def _bounded(fn: Callable[[], str], timeout: float) -> tuple[str, bool]:
+    """在守护线程里跑一次可能长阻塞的解析，返回 (结果, 是否按时完成)。
+
+    Windows 的系统解析器对「没有 PTR 记录」的地址会重试到 5 秒左右，
+    批量扫描时这个超时会把识别阶段拖成分钟级，所以必须自己掌握等待上限。
+    """
+    box: dict[str, Any] = {}
+
+    def _run() -> None:
+        try:
+            box["v"] = fn() or ""
+        except Exception:                            # noqa: BLE001
+            box["v"] = ""
+
+    t = threading.Thread(target=_run, daemon=True)
+    t.start()
+    t.join(timeout)
+    return (box.get("v", "") or ""), ("v" in box)
+
+
+def hostname_of(ip: str, timeout: float = 1.2) -> str:
+    """IPv4 → 主机名（PTR 反查）。未命中返回空串，不猜值冒充结论。
+
+    三级：hosts 文件（零延迟）→ 系统解析器 gethostbyaddr（带硬超时）→
+    dnspython PTR 兜底。带进程级缓存，批量 ping 才不会被几台无 PTR
+    记录的主机拖慢（Windows 对无记录地址会重试到 5 秒）。
+    """
+    ip = (ip or "").strip()
+    if not ip:
+        return ""
+    with _HOSTNAME_CACHE_LOCK:
+        if ip in _HOSTNAME_CACHE:
+            return _HOSTNAME_CACHE[ip]
+
+    name = _hosts_file_map().get(ip, "")
+
+    if not name:
+        name, finished = _bounded(lambda: socket.gethostbyaddr(ip)[0], timeout)
+        if not name and finished:
+            # 系统解析器明确失败（非超时）时再用 dnspython 试一次
+            def _dig() -> str:
+                import dns.reversename
+                import dns.resolver
+                rev = dns.reversename.from_address(ip)
+                answers = dns.resolver.resolve(rev, "PTR", lifetime=timeout * 0.75)
+                return str(answers[0]).rstrip(".") if answers else ""
+
+            name, _ = _bounded(_dig, timeout)
+
+    with _HOSTNAME_CACHE_LOCK:
+        _HOSTNAME_CACHE[ip] = name
+    return name
+
+
+def netbios_name(ip: str, timeout: float = 1.5) -> str:
+    """IPv4 → NetBIOS 主机名（nbtstat -A 解析 <00> 组名）。未命中返回空串。
+
+    依赖系统 nbtstat（Windows 自带）；Linux/macOS 无此命令时返回空。
+    """
+    ip = (ip or "").strip()
+    if not ip:
+        return ""
+    with _NB_CACHE_LOCK:
+        if ip in _NB_CACHE:
+            return _NB_CACHE[ip]
+
+    name = ""
+    if IS_WINDOWS:
+        try:
+            proc = subprocess.run(
+                ["nbtstat", "-A", ip],
+                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                timeout=timeout, creationflags=subprocess.CREATE_NO_WINDOW,
+            )
+            text = proc.stdout.decode("gbk", errors="replace")
+            # 组名表里 <00> 且 type 为 UNIQUE 的是机器名（形如 "  PRINTER        <00>  UNIQUE"）
+            m = re.search(r"^\s*(\S{1,15})\s+<00>\s+UNIQUE", text, re.M)
+            if m:
+                name = m.group(1)
+        except Exception:                            # noqa: BLE001
+            name = ""
+
+    with _NB_CACHE_LOCK:
+        _NB_CACHE[ip] = name
+    return name
+
+
+# —— mDNS（Bonjour / avahi / Windows 10+ 自带响应者）——
+# 反向 in-addr.arpa 反查在 mDNS 里几乎没人实现，真正有效的是「服务浏览」：
+# 一次问 _services._dns-sd._udp.local 拿到各服务类型，再逐类拿实例的 SRV/A，
+# 就能一次性建立「整段 IP → 主机名」映射——比逐 IP 探测省得多。
+_MDNS_GROUP = "224.0.0.251"
+_MDNS_PORT = 5353
+_MDNS_TTL = 60.0              # 一次浏览结果复用 60s，避免连续 ping 反复组播
+_MDNS_MAX_TYPES = 12          # 服务类型封顶，防止异常网络里无限展开
+_MDNS_CACHE: dict[str, str] = {}
+_MDNS_AT = 0.0
+_MDNS_LOCK = threading.Lock()
+
+
+def _mdns_collect(sock: socket.socket, qnames: Iterable[str], rdtype: Any,
+                  wait: float) -> list[tuple[str, int, Any]]:
+    """批量发出查询（同一次组播窗内），返回归一化后的记录 (name, rdtype, rdata)。
+
+    mDNS 响应者会为每个问题各回一个包，把问题批量发出去再收，
+    比「一问一收」快一个数量级（每个问题单独等 0.8s 会直接拖到秒级）。
+
+    注意：mDNS 应答带 cache-flush 位（class = 0x8001），dnspython 会把它当成
+    未知 class 解析成 GenericRdata（裸字节），SRV/A 都拿不到字段。这里统一把
+    非 IN 类的记录按 IN 重新解析一遍。
+    """
+    import dns.message
+    import dns.rdata
+    import dns.rdataclass
+
+    out: list[tuple[str, int, Any]] = []
+    for qname in qnames:
+        try:
+            q = dns.message.make_query(qname, rdtype)
+            q.id = 0                              # mDNS 要求 ID=0
+            sock.sendto(q.to_wire(), (_MDNS_GROUP, _MDNS_PORT))
+        except Exception:                         # noqa: BLE001
+            continue
+    end = time.time() + wait
+    sock.settimeout(0.3)
+
+    def _reparse(rdata: Any, rtype: int) -> Any:
+        raw = getattr(rdata, "data", None)
+        if raw is None:
+            return rdata
+        try:
+            return dns.rdata.from_wire(dns.rdataclass.IN, rtype, raw, 0, len(raw))
+        except Exception:                         # noqa: BLE001
+            return None
+
+    while time.time() < end:
+        try:
+            data, _addr = sock.recvfrom(9000)
+        except (socket.timeout, OSError):
+            continue
+        try:
+            msg = dns.message.from_wire(data)
+        except Exception:                         # noqa: BLE001
+            continue
+        for section in (msg.answer, msg.additional):
+            for rrset in section:
+                name = _mdns_clean(rrset.name.to_text())
+                for rd in rrset:
+                    rdata = rd if rrset.rdclass == dns.rdataclass.IN else _reparse(rd, rrset.rdtype)
+                    if rdata is not None:
+                        out.append((name, rrset.rdtype, rdata))
+    return out
+
+
+def _mdns_clean(name: str) -> str:
+    return (name or "").rstrip(".")
+
+
+def _mdns_target(rdata: Any) -> str:
+    try:
+        return _mdns_clean(rdata.target.to_text())
+    except Exception:                             # noqa: BLE001
+        return ""
+
+
+def mdns_hostnames(timeout: float = 1.5, refresh: bool = False) -> dict[str, str]:
+    """mDNS 服务浏览，返回 {ip: 主机名}。失败或无应答返回空字典。
+
+    三段式：服务类型 → 实例(PTR) → 实例明细(ANY，含 SRV/A)。
+    只向链路本地组播组 224.0.0.251 发查询，不单播目标主机；
+    结果按 60s 缓存，连续多次 ping 只浏览一次。
+    """
+    global _MDNS_AT
+    import dns.rdatatype as rt
+
+    with _MDNS_LOCK:
+        if not refresh and _MDNS_CACHE and (time.time() - _MDNS_AT) < _MDNS_TTL:
+            return dict(_MDNS_CACHE)
+
+    found: dict[str, str] = {}
+    sock = None
+    try:
+        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        sock.bind(("", _MDNS_PORT))               # 必须占用 5353 才能收到组播应答
+        mreq = struct.pack("4s4s", socket.inet_aton(_MDNS_GROUP),
+                           socket.inet_aton("0.0.0.0"))
+        sock.setsockopt(socket.IPPROTO_IP, socket.IP_ADD_MEMBERSHIP, mreq)
+
+        # 阶段一：服务类型 → 阶段二：每类的实例 → 阶段三：实例 SRV/A
+        # 响应者常把 SRV/A 塞在阶段二的 PTR 应答里（information leak 优化），
+        # 所以三个阶段收到的记录汇总后统一配对，而不是只看第三阶段。
+        pool: list[tuple[str, int, Any]] = []
+        types = [_mdns_target(rd) for name, rtype, rd in
+                 _mdns_collect(sock, ["_services._dns-sd._udp.local"],
+                               rt.PTR, min(0.6, timeout * 0.4))
+                 if rtype == rt.PTR]
+        types = list(dict.fromkeys(t for t in types if t))[:_MDNS_MAX_TYPES]
+
+        if types:
+            pool.extend(_mdns_collect(sock, types, rt.PTR, min(0.8, timeout * 0.5)))
+
+        instances = list(dict.fromkeys(
+            _mdns_target(rd) for name, rtype, rd in pool
+            if rtype == rt.PTR and _mdns_target(rd)))[:64]
+
+        if instances:
+            rest = max(0.4, timeout - 1.4)
+            pool.extend(_mdns_collect(sock, instances, rt.ANY, rest))
+
+        target_by_instance: dict[str, str] = {}
+        ip_by_host: dict[str, str] = {}
+        for name, rtype, rd in pool:
+            if rtype == rt.SRV:
+                target_by_instance[name] = _mdns_target(rd)
+            elif rtype == rt.A:
+                try:
+                    ip_by_host[name] = rd.address
+                except Exception:                 # noqa: BLE001
+                    pass
+        # A 记录本身就是「主机名 → IP」，不必依赖 SRV 配对
+        # （SRV 里内嵌的域名用报文压缩指针，脱离原报文无法单独解析）
+        for host, ip in ip_by_host.items():
+            if ip and ip not in found:
+                found[ip] = host
+    except Exception:                             # noqa: BLE001
+        found = found or {}
+    finally:
+        if sock is not None:
+            try:
+                sock.close()
+            except OSError:
+                pass
+
+    with _MDNS_LOCK:
+        _MDNS_AT = time.time()
+        _MDNS_CACHE.clear()
+        _MDNS_CACHE.update(found)
+        return dict(_MDNS_CACHE)
+
+
+# ---------------------------------------------------------------------------
 # 邻居表
 # ---------------------------------------------------------------------------
 class _MIB_IPNETROW(ctypes.Structure):
@@ -717,29 +1005,104 @@ def _set(item: Any, key: str, value: Any) -> None:
 
 
 def annotate(items: Iterable[Any], nets: Optional[Iterable] = None,
-            arp_budget: int = 128) -> dict:
-    """就地给结果补 mac / vendor / os_hint，返回统计。
+            arp_budget: int = 128, resolve_host: bool = True,
+            netbios: bool = False, mdns: bool = False) -> dict:
+    """就地给结果补 mac / vendor / os_hint / hostname，返回统计。
 
     只处理存活目标；只有同网段且邻居表里没有的才发 SendARP。
     arp_budget 限制 SendARP 次数：ping 通过的主机 ARP 表里通常已有条目，
     兜底调用极少触发；真遇到不回 ARP 的目标也不会把整轮拖成长等待。
+
+    resolve_host —— PTR 反查（查本机 DNS，零发包，默认开）。
+    netbios      —— NetBIOS 组名探测（对目标发包，默认关；仅同网段在线主机）。
+    mdns         —— mDNS 服务浏览（组播查询，默认关；一次浏览映射整段）。
     """
     items = list(items)
     table = neighbor_table()
     locals_ = local_addresses()
     nets = list(nets or ())
 
-    stats = {"checked": 0, "mac": 0, "vendor": 0, "os": 0, "arp": 0}
+    stats = {"checked": 0, "mac": 0, "vendor": 0, "os": 0, "arp": 0,
+             "hostname": 0, "netbios": 0, "mdns": 0}
     arp_calls = 0
+
+    # 主机名反查并发跑：批量 ping 动辄几百上千目标，串行 PTR 会把识别阶段拖长。
+    # 只对「在线且非本机」的 IP 查，且限制并发，避免打爆本地 DNS / 目标主机。
+    ips_to_resolve = [
+        (_get(i, "resolved_ip") or _get(i, "host") or "").strip()
+        for i in items
+        if _get(i, "alive")
+        and (_get(i, "resolved_ip") or _get(i, "host") or "").strip() not in locals_
+    ]
+    hostname_map: dict[str, str] = {}
+    nb_map: dict[str, str] = {}
+    mdns_map: dict[str, str] = {}
+
+    def _lookup(kind: str, targets: list[str], fn: Callable[[str], str], budget: int,
+                workers: int = 16) -> dict[str, str]:
+        out: dict[str, str] = {}
+        targets = list(dict.fromkeys(t for t in targets if t))[:budget]
+        if not targets:
+            return out
+        workers = max(1, min(workers, len(targets)))
+        with cf.ThreadPoolExecutor(max_workers=workers) as pool:
+            for ip, name in zip(targets, pool.map(fn, targets)):
+                if name:
+                    out[ip] = name
+        return out
+
+    # mDNS 与 PTR 并行：两者互不依赖，串行会让识别阶段白等一轮组播窗口
+    mdns_pool = None
+    mdns_future = None
+    if mdns:
+        mdns_pool = cf.ThreadPoolExecutor(max_workers=1)
+        mdns_future = mdns_pool.submit(mdns_hostnames, 1.2)
+
+    if resolve_host:
+        hostname_map = _lookup("hostname", ips_to_resolve, hostname_of, 2048, 32)
+    if netbios:
+        # NetBIOS 只发同网段：跨网段 UDP 137 常被丢，只会白等超时
+        nb_targets = [ip for ip in ips_to_resolve if same_subnet(ip, nets)]
+        nb_map = _lookup("netbios", nb_targets, netbios_name, 256, 8)
+    if mdns_future is not None:
+        # 一次组播浏览就把整段映射出来，比逐 IP 探测省；结果内部缓存 60s
+        try:
+            mdns_map = mdns_future.result(timeout=3.0) or {}
+        except Exception:                        # noqa: BLE001
+            mdns_map = {}
+        finally:
+            mdns_pool.shutdown(wait=False)
 
     for item in items:
         if not _get(item, "alive"):
             _set(item, "mac", "")
             _set(item, "vendor", "")
             _set(item, "os_hint", "")
+            _set(item, "hostname", "")
             continue
         stats["checked"] += 1
         ip = _get(item, "resolved_ip") or _get(item, "host") or ""
+
+        # —— 主机名（PTR 反查，未命中留空）——
+        hn = hostname_map.get(ip, "")
+        if not hn and ip in locals_:
+            # 本机回环不做反查，直接给本机名，比留空有用
+            try:
+                hn = socket.gethostname()
+            except OSError:
+                hn = ""
+        _set(item, "hostname", hn)
+        if hn:
+            stats["hostname"] += 1
+        if not hn and mdns_map.get(ip):
+            # mDNS 次之：名字来自设备自我宣告，比 NetBIOS 组名可靠
+            hn = mdns_map[ip]
+            _set(item, "hostname", hn)
+            stats["mdns"] += 1
+        if nb_map.get(ip) and not hn:
+            # NetBIOS 最后兜底：有 PTR/mDNS 时以它们为准，避免反解与组名不一致
+            _set(item, "hostname", nb_map[ip])
+            stats["netbios"] += 1
 
         # —— 系统推测（本地回环不参与：Windows 对 127.0.0.1 也回 TTL=64）——
         ttl = _get(item, "ttl")

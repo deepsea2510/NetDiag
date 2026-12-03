@@ -810,6 +810,9 @@
           count: Number($('pingCount').value),
           timeout: Number($('pingTimeout').value),
           workers: Number($('pingWorkers').value),
+          resolve_host: true,
+          netbios: false,
+          mdns: false,
         });
       $('scanRun').onclick = () =>
         send('scan', {
@@ -1027,6 +1030,7 @@
           th('IP', 'resolved_ip', st, 'ping') +
           th('厂商', 'vendor', st, 'ping') +
           th('系统', 'os_hint', st, 'ping') +
+          th('主机名', 'hostname', st, 'ping') +
           th('丢包率', 'loss', st, 'ping') +
           th('最小(ms)', 'min_ms', st, 'ping') +
           th('平均(ms)', 'avg_ms', st, 'ping') +
@@ -1034,7 +1038,7 @@
         h += '</tr></thead><tbody>';
         if (!rows.length) {
           h +=
-            '<tr><td colspan="9"><div class="empty"><div class="big">📡</div>暂无 Ping 结果</div></td></tr>';
+            '<tr><td colspan="10"><div class="empty"><div class="big">📡</div>暂无 Ping 结果</div></td></tr>';
         }
         rows.forEach((r) => {
           const ip = r.resolved_ip || r.host;
@@ -1048,6 +1052,7 @@
             `<td>${esc(r.resolved_ip || '-')}</td>` +
             `<td title="${esc(r.mac || '')}">${esc(vendor || '-')}</td>` +
             `<td title="${esc(r.ttl ? `TTL=${r.ttl}` : '')}">${esc(OS_LABEL[r.os_hint] || '-')}</td>` +
+            `<td>${esc(r.hostname || '-')}</td>` +
             `<td>${r.loss ?? '-'}%</td><td>${r.min_ms ?? '-'}</td><td>${r.avg_ms ?? '-'}</td><td>${r.max_ms ?? '-'}</td></tr>`;
         });
         h += '</tbody></table>';

@@ -42,9 +42,9 @@ LANG_NAMES = {
 # 键 = 界面中文原文（与源码字面量一致），值 = English。
 _EN: dict[str, str] = {
     # 主窗口
-    "NetDiag v10.14.1 网络诊断工具": "NetDiag v10.14.1 Network Diagnostics",
-    "NetDiag v10.14.1 · 本地运行，诊断数据不上传 · 端口/弱口令/指纹 + WMI + Syslog 收集预警":
-        "NetDiag v10.14.1 · Runs locally, diagnostics never leave this machine · "
+    "NetDiag v10.15.0 网络诊断工具": "NetDiag v10.15.0 Network Diagnostics",
+    "NetDiag v10.15.0 · 本地运行，诊断数据不上传 · 端口/弱口令/指纹 + WMI + Syslog 收集预警":
+        "NetDiag v10.15.0 · Runs locally, diagnostics never leave this machine · "
         "Port/weak-cred/fingerprint + WMI + Syslog collection & alerting",
     # 标签页
     "📡  Ping 诊断": "📡  Ping",
@@ -203,6 +203,19 @@ _EN: dict[str, str] = {
         "Double-click the Vendor header to fit the column to its content; "
         "hover a cell for the full vendor name and MAC",
     "🔎 过滤主机 / IP / 厂商...": "🔎 Filter host / IP / vendor...",
+    "🔎 过滤主机 / IP / 厂商 / 主机名...": "🔎 Filter host / IP / vendor / hostname...",
+    "内网探测主机名": "LAN hostname probe",
+    "反向解析（PTR）得到的主机名": "Hostname from reverse lookup (PTR)",
+    "{}\n来自 mDNS 服务浏览（组播）广播的主机名":
+        "{}\nHostname announced via mDNS service browsing (multicast)",
+    "{}\n来自 DNS 反向解析（PTR），域名后缀可能由本地解析器补全":
+        "{}\nHostname from reverse DNS (PTR); suffix may be appended by the local resolver",
+    "{}\n来自 DNS 反向解析（PTR）或内网探测":
+        "{}\nHostname from reverse DNS (PTR) or LAN probing",
+    "主动探测，会向局域网发查询包（默认关闭）：\n· NetBIOS：对同网段在线主机发 UDP 137 查组名（等价 nbtstat -A），现代 Windows 多已关闭 NBT，命中率低；\n· mDNS：向 224.0.0.251 组播一次服务浏览，建立整段 IP → 主机名映射，NAS / 打印机 / 苹果设备命中率高。\n已有 DNS PTR 记录的主机不需要开启此项。":
+        "Active probing; sends LAN queries (off by default):\n· NetBIOS: UDP 137 to same-subnet live hosts (like nbtstat -A); NBT is disabled on most modern Windows, so hit rate is low.\n· mDNS: one multicast browse to 224.0.0.251 builds an IP -> hostname map for the whole segment; good for NAS / printers / Apple devices.\nHosts with a DNS PTR record do not need this.",
+    "mDNS 服务浏览（组播）得到的主机名": "Hostname from mDNS service browsing",
+    "反向解析（PTR）得到的主机名": "Hostname from reverse lookup (PTR)",
     "网络设备": "Network device", "嵌入式": "Embedded", "本机": "Local host",
     "未在厂商库中，可外挂 oui.json 补全":
         "Not in the vendor database; add oui.json to extend",

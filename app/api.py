@@ -31,6 +31,9 @@ class PingRequest(BaseModel):
     count: int = Field(default=4, ge=1, le=20)
     timeout: int = Field(default=1000, ge=100, le=10000)
     workers: int = Field(default=32, ge=1, le=256)
+    resolve_host: bool = True
+    netbios: bool = False
+    mdns: bool = False
 
 
 class ScanRequest(BaseModel):
@@ -162,7 +165,12 @@ async def handle_ping_ws(ws: WebSocket, data: dict, state: _TaskState) -> None:
     if data.get("identify", True):
         try:
             nets = netifaces.local_networks()
-            await asyncio.to_thread(device_id.annotate, results, nets)
+            await asyncio.to_thread(
+                device_id.annotate, results, nets,
+                resolve_host=data.get("resolve_host", True),
+                netbios=data.get("netbios", False),
+                mdns=data.get("mdns", False),
+            )
         except Exception:                            # noqa: BLE001
             pass
     # 若已被新任务取代，不再推送旧任务的收尾消息，避免干扰前端

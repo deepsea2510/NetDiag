@@ -163,10 +163,14 @@ class IdentifyWorker(QThread):
     进程级 ping 的水平。这里不占用 self.worker，避免挡住下一轮 Ping。
     """
 
-    def __init__(self, items, nets, parent=None):
+    def __init__(self, items, nets, parent=None, resolve_host=True, netbios=False,
+                 mdns=False):
         super().__init__(parent)
         self.items = items
         self.nets = nets
+        self.resolve_host = resolve_host
+        self.netbios = netbios
+        self.mdns = mdns
         self.signals = WorkerSignals()
 
     def run(self):
@@ -179,7 +183,11 @@ class IdentifyWorker(QThread):
                     nets = local_networks()
                 except Exception:                    # noqa: BLE001
                     nets = []
-            stats = device_id.annotate(self.items, nets)
+            stats = device_id.annotate(
+                self.items, nets,
+                resolve_host=self.resolve_host, netbios=self.netbios,
+                mdns=self.mdns,
+            )
         except Exception as exc:                     # noqa: BLE001
             self.signals.error.emit(str(exc))
             return
@@ -2082,7 +2090,7 @@ class MainWindow(QMainWindow):
         super().__init__()
         i18n.ensure_init()              # v10.13：先解析语言，动态文案才能按当前语言生成
         ensure_titlebar_tint()
-        self.setWindowTitle("NetDiag v10.14.1 网络诊断工具")
+        self.setWindowTitle("NetDiag v10.15.0 网络诊断工具")
         self.setWindowIcon(_app_icon())
         self.setMinimumSize(980, 720)
         self.resize(1120, 820)
@@ -2269,7 +2277,7 @@ class MainWindow(QMainWindow):
         self.tabs = tabs
         tabs.currentChanged.connect(self._on_tab_changed)
 
-        foot = QLabel("NetDiag v10.14.1 · 本地运行，诊断数据不上传 · 端口/弱口令/指纹 + WMI + Syslog 收集预警")
+        foot = QLabel("NetDiag v10.15.0 · 本地运行，诊断数据不上传 · 端口/弱口令/指纹 + WMI + Syslog 收集预警")
         foot.setAlignment(Qt.AlignCenter)
         style_widget(foot, "color:#9aa79e;font-size:11px;padding:6px;")
 
@@ -2474,6 +2482,18 @@ class MainWindow(QMainWindow):
         self.ping_identify_hint = QLabel("本地 ARP 表 + TTL，不发包")
         self.ping_identify_hint.setStyleSheet("color:#888;")
         row_id.addWidget(self.ping_identify_hint)
+        # v10.15：主机名反查。PTR 随识别一起做（零发包）；内网探测需显式勾选。
+        self.ping_netbios = QCheckBox("内网探测主机名")
+        self.ping_netbios.setChecked(False)
+        self.ping_netbios.setToolTip(i18n.T(
+            "主动探测，会向局域网发查询包（默认关闭）：\n"
+            "· NetBIOS：对同网段在线主机发 UDP 137 查组名（等价 nbtstat -A），"
+            "现代 Windows 多已关闭 NBT，命中率低；\n"
+            "· mDNS：向 224.0.0.251 组播一次服务浏览，建立整段 IP → 主机名映射，"
+            "NAS / 打印机 / 苹果设备命中率高。\n"
+            "已有 DNS PTR 记录的主机不需要开启此项。"))
+        self.ping_netbios.toggled.connect(self._on_netbios_toggled)
+        row_id.addWidget(self.ping_netbios)
         row_id.addStretch(1)
         # 厂商库状态：文本在首次显示后异步补（加载 6 万条约 200ms，别拖慢启动）
         self.vendor_db_btn = QPushButton("厂商库")
@@ -2485,13 +2505,13 @@ class MainWindow(QMainWindow):
         sl.addLayout(row_id)
         self.ping_identify.toggled.connect(self._on_identify_toggled)
         self.ping_filter = QLineEdit()
-        self.ping_filter.setPlaceholderText("🔎 过滤主机 / IP / 厂商...")
+        self.ping_filter.setPlaceholderText("🔎 过滤主机 / IP / 厂商 / 主机名...")
         self.ping_filter.textChanged.connect(
             lambda: self._filter_table(
-                self.ping_table, self.ping_filter.text(), {0, 2, 3}))
+                self.ping_table, self.ping_filter.text(), {0, 2, 3, 5}))
         sl.addWidget(self.ping_filter)
         self.ping_table = self._make_table(
-            ["主机", "状态", "IP", "厂商", "系统", "丢包率", "最小(ms)", "平均(ms)", "最大(ms)"],
+            ["主机", "状态", "IP", "厂商", "系统", "主机名", "丢包率", "最小(ms)", "平均(ms)", "最大(ms)"],
             self.PING_COL_W,
             stretch_col=0,
             sortable=False,      # 行序由「排序」下拉框统一控制，避免表头点击打乱
@@ -2514,7 +2534,7 @@ class MainWindow(QMainWindow):
         lay.addWidget(stat)
         self.ping_feed = OrderedTableFeed(self.ping_table, self._apply_ping_row, self._ping_sort_key, self,
                                           after_flush=lambda: self._replay_filter(
-                                              self.ping_table, self.ping_filter, {0, 2, 3}))
+                                              self.ping_table, self.ping_filter, {0, 2, 3, 5}))
         # 排序方式切换后立刻按新规则重排已有结果
         self.ping_sort.currentIndexChanged.connect(lambda _=0: self._resort_ping())
         return w
@@ -3472,7 +3492,7 @@ class MainWindow(QMainWindow):
         ip_item.setTextAlignment(Qt.AlignLeft | Qt.AlignVCenter)
         t.setItem(row, 2, ip_item)
         self._apply_ping_identify_cells(r, row, t)
-        for col, key in [(5, "loss"), (6, "min_ms"), (7, "avg_ms"), (8, "max_ms")]:
+        for col, key in [(6, "loss"), (7, "min_ms"), (8, "avg_ms"), (9, "max_ms")]:
             v = r.get(key)
             text = "-" if v is None else (f"{v}%" if key == "loss" else str(v))
             item = QTableWidgetItem(text)
@@ -3490,7 +3510,7 @@ class MainWindow(QMainWindow):
     # Ping 表格设计列宽。厂商列基线 200 px（原来 132 会把「Qingdao Haier」压成
     # 「Qingdao Ha…」），识别完成后还会按实际内容再放宽；更长的不硬截，
     # 越界交给控件按真实像素省略，拉宽列就能看到更多
-    PING_COL_W = [170, 72, 104, 200, 92, 72, 100, 100, 100]
+    PING_COL_W = [170, 72, 104, 200, 92, 140, 72, 100, 100, 100]
 
     def _pin_ping_widths(self):
         """把列宽压回设计值。
@@ -3522,7 +3542,7 @@ class MainWindow(QMainWindow):
         if t.rowCount() == 0:
             return
         need = self._vendor_need_width() or 150
-        others = sum(t.columnWidth(c) for c in range(1, 9) if c != 3)
+        others = sum(t.columnWidth(c) for c in range(1, 10) if c != 3)
         room = t.viewport().width() - others - 150      # 主机列至少留 150
         t.setColumnWidth(3, max(150, min(need, 340, max(150, room))))
 
@@ -3533,7 +3553,7 @@ class MainWindow(QMainWindow):
             return
         t = self.ping_table
         need = self._vendor_need_width() or 150
-        others = sum(t.columnWidth(c) for c in range(1, 9) if c != 3)
+        others = sum(t.columnWidth(c) for c in range(1, 10) if c != 3)
         room = t.viewport().width() - others - 110
         t.setColumnWidth(3, max(150, min(need, 460, max(150, room))))
 
@@ -3578,6 +3598,20 @@ class MainWindow(QMainWindow):
         o_item.setToolTip(os_tip)
         t.setItem(row, 4, o_item)
 
+        # 主机名列（PTR / mDNS / NetBIOS）：识别开关关闭或未命中时留空
+        hn = r.get("hostname") or ""
+        hn_item = QTableWidgetItem(hn)
+        hn_item.setTextAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+        if alive and hn:
+            if hn.endswith(".local"):
+                tip = i18n.F("{}\n来自 mDNS 服务浏览（组播）广播的主机名", hn)
+            elif "." in hn:
+                tip = i18n.F("{}\n来自 DNS 反向解析（PTR），域名后缀可能由本地解析器补全", hn)
+            else:
+                tip = i18n.F("{}\n来自 DNS 反向解析（PTR）或内网探测", hn)
+            hn_item.setToolTip(tip)
+        t.setItem(row, 5, hn_item)
+
     @Slot(object, bool)
     def _on_ping_done(self, payload, cancelled):
         results = payload.get("results", [])
@@ -3615,15 +3649,23 @@ class MainWindow(QMainWindow):
         prev = getattr(self, "identify_worker", None)
         if prev is not None and prev.isRunning():
             prev.wait(2000)
-        w = IdentifyWorker(alive, None)
+        active = bool(getattr(self, "ping_netbios", None)
+                      and self.ping_netbios.isChecked())
+        w = IdentifyWorker(alive, None, resolve_host=True,
+                           netbios=active, mdns=active)
         w.signals.finished.connect(self._on_identify_done)
         w.signals.error.connect(lambda _msg: None)   # 识别是增强项，静默失败
         self.identify_worker = w
         w.start()
 
     @Slot(bool)
+    def _on_netbios_toggled(self, checked):
+        """切换内网主机名探测（NetBIOS + mDNS）：开启时对已有在线主机补一次。"""
+        self._maybe_identify()
+
+    @Slot(bool)
     def _on_identify_toggled(self, checked):
-        """切换识别开关：开启时对已有结果补一次，关闭时清掉两列显示。"""
+        """切换识别开关：开启时对已有结果补一次，关闭时清掉相关列显示。"""
         if checked:
             self._maybe_identify()
             return
@@ -3635,6 +3677,7 @@ class MainWindow(QMainWindow):
             r["vendor"] = ""
             r["os_hint"] = ""
             r["os_hops"] = 0
+            r["hostname"] = ""
         if self.ping_results:
             self._resort_ping()
 
