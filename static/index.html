@@ -807,8 +807,7 @@
           count: Number($('pingCount').value),
           timeout: Number($('pingTimeout').value),
           workers: Number($('pingWorkers').value),
-          // eslint-disable-next-line camelcase -- 协议字段，后端按 snake_case 解析
-          resolve_host: true,
+          resolveHost: true,
           netbios: false,
           mdns: false,
         });

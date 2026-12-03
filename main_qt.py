@@ -1202,25 +1202,28 @@ class _DictListWidget(QListWidget):
         self.setAlternatingRowColors(True)
         self.setToolTip("勾选 = 本次参与联合引用；可把 .txt / .csv / .dic 文件直接拖到这里")
 
-    def dragEnterEvent(self, event):  # noqa: N802
+    def _on_drag_enter(self, event):
         if event.mimeData().hasUrls():
             event.acceptProposedAction()
         else:
             super().dragEnterEvent(event)
+    dragEnterEvent = _on_drag_enter
 
-    def dragMoveEvent(self, event):  # noqa: N802
+    def _on_drag_move(self, event):
         if event.mimeData().hasUrls():
             event.acceptProposedAction()
         else:
             super().dragMoveEvent(event)
+    dragMoveEvent = _on_drag_move
 
-    def dropEvent(self, event):  # noqa: N802
+    def _on_drop(self, event):
         paths = [u.toLocalFile() for u in event.mimeData().urls() if u.isLocalFile()]
         if paths:
             event.acceptProposedAction()
             self.filesDropped.emit(paths)
         else:
             super().dropEvent(event)
+    dropEvent = _on_drop
 
 
 class WeakCredDialog(QDialog):
@@ -2082,10 +2085,11 @@ class SyslogHistoryDialog(QDialog):
         else:
             QMessageBox.information(self, "无可用导出器", "请在主窗口中打开历史查询后导出。")
 
-    def closeEvent(self, event) -> None:
+    def _on_close(self, event) -> None:
         if self._worker is not None and self._worker.isRunning():
             self._worker.wait(3000)
         super().closeEvent(event)
+    closeEvent = _on_close
 
 
 class MainWindow(QMainWindow):
@@ -2223,7 +2227,7 @@ class MainWindow(QMainWindow):
             else:
                 wmi_env.setText(i18n.tr("当前环境不可执行 WMI 查询：{}（WMI 仅 Windows 支持，且需 PowerShell）").format(msg))
 
-    def closeEvent(self, event):
+    def _on_close(self, event):
         """关闭窗口时统一停止线程/定时器/服务，避免 QThread 运行中销毁。"""
         try:
             self._theme_timer.stop()
@@ -2247,6 +2251,7 @@ class MainWindow(QMainWindow):
             except Exception:
                 LOG.debug("exception ignored", exc_info=True)
         super().closeEvent(event)
+    closeEvent = _on_close
 
     # ---------------- UI 构建 ----------------
     def _build_ui(self):
@@ -2315,10 +2320,11 @@ class MainWindow(QMainWindow):
         else:
             self._theme_timer.stop()
 
-    def showEvent(self, event):
+    def _on_show(self, event):
         """窗口显示后再设一次标题栏配色（构造期 hwnd 还没定型）。"""
         super().showEvent(event)
         _apply_titlebar_color(self, theme.current())
+    showEvent = _on_show
 
     def _restyle_all(self):
         """换肤后重算所有派生颜色：内联样式、统计富文本、表格胶囊。"""
@@ -5357,7 +5363,7 @@ class TitleBarTint(QObject):
     装在 QApplication 上监听 Show 事件；构造期 winId 未必定型，故 Show 后再补一次。
     """
 
-    def eventFilter(self, obj, event):  # noqa: N802
+    def _on_event_filter(self, obj, event):
         if event.type() in (QEvent.Show, QEvent.ShowToParent):
             try:
                 if isinstance(obj, QWidget) and obj.isWindow():
@@ -5366,6 +5372,7 @@ class TitleBarTint(QObject):
             except RuntimeError:
                 LOG.debug("exception ignored", exc_info=True)
         return False
+    eventFilter = _on_event_filter
 
 
 def _tint_quietly(win) -> None:

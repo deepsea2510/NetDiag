@@ -205,7 +205,7 @@ async def handle_ping_ws(ws: WebSocket, data: dict, state: _TaskState) -> None:
             nets = netifaces.local_networks()
             await asyncio.to_thread(
                 device_id.annotate, results, nets,
-                resolve_host=data.get("resolve_host", True),
+                resolve_host=data.get("resolveHost", data.get("resolve_host", True)),
                 netbios=data.get("netbios", False),
                 mdns=data.get("mdns", False),
             )

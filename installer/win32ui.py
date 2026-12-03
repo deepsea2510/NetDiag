@@ -314,10 +314,10 @@ class Form:
     def checked(self, cid: int) -> bool:
         return user32.SendMessageW(user32.GetDlgItem(self.hwnd, cid), 0x00F0, 0, 0) == 1  # BM_GETCHECK
 
-    # 这三个方法都以实例方法调用（内部统一用 user32 而不读 self），
-    # 不能加 @staticmethod：加了之后 f.run() 会因缺少 self 参数直接 TypeError，
-    # f.set_progress(hwnd, ...) 的参数也会整体错位。
-    def set_progress(self, hwnd: int, value: int, maximum: int = 100) -> None:  # pylint: disable=no-self-use
+    # 下面三个方法只用 user32、不读 self，按静态方法定义更贴切；
+    # 调用方仍走实例（f.set_progress(...)），Python 允许通过实例调用 staticmethod。
+    @staticmethod
+    def set_progress(hwnd: int, value: int, maximum: int = 100) -> None:
         user32.SendMessageW(hwnd, PBM_SETRANGE32, 0, maximum)
         user32.SendMessageW(hwnd, PBM_SETPOS, value, 0)
 
@@ -332,7 +332,8 @@ class Form:
         return user32.MessageBoxW(self.hwnd, text, caption, flags | MB_SETFOREGROUND)
 
     # ---- 消息泵
-    def pump(self, milliseconds: int = 0) -> bool:  # pylint: disable=no-self-use
+    @staticmethod
+    def pump(milliseconds: int = 0) -> bool:
         """处理当前消息队列；收到 WM_QUIT 返回 False，调用方据此决定是否退出。"""
         msg = wt.MSG()
         end = _tick() + milliseconds
@@ -346,7 +347,8 @@ class Form:
                 return True
             ctypes.windll.kernel32.Sleep(10)
 
-    def run(self) -> int:  # pylint: disable=no-self-use
+    @staticmethod
+    def run() -> int:
         msg = wt.MSG()
         while user32.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
             user32.TranslateMessage(ctypes.byref(msg))
