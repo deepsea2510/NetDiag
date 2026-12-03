@@ -365,7 +365,8 @@ class SnmpWorker(QThread):
             payload = snmp_tool.walk(
                 self.target, self.oid, self.community, self.version, self.port,
                 max_rows=self.max_rows, timeout=self.timeout, retries=self.retries,
-                progress=on_row, cancel=self.cancel_event.is_set, v3=self.v3,
+                options=snmp_tool.WalkOptions(progress=on_row, cancel=self.cancel_event.is_set,
+                                              v3=self.v3),
             )
             flush(len(payload.get("rows", [])))
             self.signals.finished.emit(payload, bool(payload.get("cancelled")))
@@ -458,7 +459,7 @@ STATS_ROLE = "nd_stats"
 
 def render_stats(label, rows):
     """按当前语言渲染统计行：标签与值逐项过 ``i18n.T``（未命中即原样）。"""
-    label.setText(stats_html([(i18n.T(str(k)), i18n.T(str(v))) for k, v in rows]))
+    label.setText(stats_html([(i18n.tr(str(k)), i18n.tr(str(v))) for k, v in rows]))
 
 
 def set_stats(label, items):
@@ -670,32 +671,31 @@ class OidManagerDialog(QDialog):
         try:
             st = oid_store.stats(snmp_tool.OID_NAMES)
         except Exception as exc:                     # 存储损坏时也不能让对话框崩掉
-            self.info.setText(i18n.T("读取映射库失败：{}").format(exc))
+            self.info.setText(i18n.tr("读取映射库失败：{}").format(exc))
             return
-        mods = i18n.SEP().join(f"{m['module']}（{m['count']}）" for m in st["modules"]) or i18n.T("尚未导入")
-        priority_hint = i18n.T(
+        mods = i18n.sep().join(f"{m['module']}（{m['count']}）" for m in st["modules"]) or i18n.tr("尚未导入")
+        priority_hint = i18n.tr(
             "名称优先级：自定义 &gt; MIB &gt; 内置；导入后可在「起始 OID」里直接填对象名"
             "（如 sysUpTime 或 laLoad.1）")
         self.info.setText(
-            i18n.T("内置 <b>{}</b> 条 · MIB <b>{}</b> 条（{} 个模块） · 自定义 <b>{}</b> 条").format(
+            i18n.tr("内置 <b>{}</b> 条 · MIB <b>{}</b> 条（{} 个模块） · 自定义 <b>{}</b> 条").format(
                 st['builtin'], st['mib'], len(st['modules']), st['custom']) + "<br>"
-            f"<span style='color:#6f8179'>{i18n.T('已导入模块：{}').format(mods)}</span><br>"
+            f"<span style='color:#6f8179'>{i18n.tr('已导入模块：{}').format(mods)}</span><br>"
             f"<span style='color:#6f8179'>{priority_hint}</span>")
-        self.info.setToolTip(i18n.T("存储位置：{}").format(oid_store.store_path()))
+        self.info.setToolTip(i18n.tr("存储位置：{}").format(oid_store.store_path()))
         self._fill_table()
 
     def _fill_table(self):
         keyword = (self.filter.text() or "").strip().lower()
         rows = oid_store.all_entries(snmp_tool.OID_NAMES)
         if keyword:
-            rows = [r for r in rows if keyword in r[1].lower() or keyword in r[2].lower()
-                    or keyword in r[0].lower()]
+            rows = [r for r in rows if any(keyword in c.lower() for c in (r[0], r[1], r[2]))]
         self.table.setSortingEnabled(False)
         self.table.setRowCount(0)
         for source, oid, name in rows:
             row = self.table.rowCount()
             self.table.insertRow(row)
-            src = QTableWidgetItem(i18n.T(source))
+            src = QTableWidgetItem(i18n.tr(source))
             src.setTextAlignment(Qt.AlignCenter)
             paint_item(src, {"内置": "fg:muted", "MIB": "fg:accent",
                              "自定义": "fg:warn"}.get(source, "fg:muted"))
@@ -751,7 +751,7 @@ class OidManagerDialog(QDialog):
         try:
             results = oid_store.import_mib_files(paths)
         except Exception as exc:
-            QMessageBox.critical(self, "导入失败", i18n.F("解析 MIB 失败：{}", exc))
+            QMessageBox.critical(self, "导入失败", i18n.trf("解析 MIB 失败：{}", exc))
             return
         self._reload()
         report_mib_import(self, results)
@@ -851,12 +851,12 @@ class WmiPresetDialog(QDialog):
         for p in ps.items:
             r = self.wp_table.rowCount()
             self.wp_table.insertRow(r)
-            for c, text in enumerate((i18n.T(p["name"]), p["namespace"],
-                                      i18n.T(p.get("description") or p["wql"]))):
+            for c, text in enumerate((i18n.tr(p["name"]), p["namespace"],
+                                      i18n.tr(p.get("description") or p["wql"]))):
                 self.wp_table.setItem(r, c, QTableWidgetItem(text))
         self.wp_hint.setText(
-            i18n.T("共 {} 条预设（内置 + 外挂）；错误：{}").format(
-                ps.count, '；'.join(ps.errors) if ps.errors else i18n.T('无')))
+            i18n.tr("共 {} 条预设（内置 + 外挂）；错误：{}").format(
+                ps.count, '；'.join(ps.errors) if ps.errors else i18n.tr('无')))
 
     def _add_files(self):
         paths, _ = QFileDialog.getOpenFileNames(
@@ -939,7 +939,7 @@ class SyslogRuleDialog(QDialog):
         lay.addWidget(group)
 
         self.sr_hint = QLabel(
-            i18n.T("当前生效 {} 条规则（{} 个来源）；按优先级降序匹配，首个命中生效。").format(
+            i18n.tr("当前生效 {} 条规则（{} 个来源）；按优先级降序匹配，首个命中生效。").format(
                 self.rules.count, len(self.rules.sources)))
         lay.addWidget(self.sr_hint)
         self.sr_table = QTableWidget(0, 5)
@@ -991,9 +991,9 @@ class SyslogRuleDialog(QDialog):
     def _reload(self):
         self.rules = syslog_engine.load_rules(self._active_files())
         self.sr_hint.setText(
-            i18n.T("当前生效 {} 条规则（{} 个来源）；错误：{}").format(
+            i18n.tr("当前生效 {} 条规则（{} 个来源）；错误：{}").format(
                 self.rules.count, len(self.rules.sources),
-                '；'.join(self.rules.errors) if self.rules.errors else i18n.T('无')))
+                '；'.join(self.rules.errors) if self.rules.errors else i18n.tr('无')))
         self.sr_table.setRowCount(0)
         for r in self.rules.items:
             row = self.sr_table.rowCount()
@@ -1004,7 +1004,7 @@ class SyslogRuleDialog(QDialog):
                      f"{alert.get('count', '-')}/{alert.get('window_s', '-')}s"
                      if alert else "-"]
             for c, text in enumerate(cells):
-                self.sr_table.setItem(row, c, QTableWidgetItem(i18n.T(str(text))))
+                self.sr_table.setItem(row, c, QTableWidgetItem(i18n.tr(str(text))))
 
     def _add_files(self):
         paths, _ = QFileDialog.getOpenFileNames(
@@ -1077,7 +1077,7 @@ class FingerprintDialog(QDialog):
         lay.setSpacing(10)
         base = protocol_detect.current_rules()
         lay.addWidget(QLabel(
-            i18n.T("当前生效 {} 条规则（{} 个来源）；外挂规则可勾选启用，优先级高的先匹配。识别失败时自动回退到端口表。").format(
+            i18n.tr("当前生效 {} 条规则（{} 个来源）；外挂规则可勾选启用，优先级高的先匹配。识别失败时自动回退到端口表。").format(
                 base.count, len(base.loaded_files))))
 
         group = QGroupBox("外挂规则文件（JSON）")
@@ -1412,7 +1412,7 @@ class WeakCredDialog(QDialog):
             item.setData(Qt.UserRole + 1, df.to_dict())
             item.setFlags(item.flags() | Qt.ItemIsUserCheckable)
             item.setCheckState(Qt.Unchecked if df.error else Qt.Checked)
-            item.setToolTip(path + (f"\n{df.error}" if df.error else i18n.F(
+            item.setToolTip(path + (f"\n{df.error}" if df.error else i18n.trf(
                 "\n共 {} 行，跳过 {} 行；扫描前会重新读取", df.lines, df.skipped)))
             if df.error:
                 paint_item(item, "fg:bad")
@@ -1458,9 +1458,9 @@ class WeakCredDialog(QDialog):
         mode = self.dict_mode.currentData() or "union"
         plan = weakpass.build_creds(base, files, mode)
         self.count.setText(plan.summary())
-        warn = i18n.T("每个开放端口最多尝试 {} 次").format(len(plan.creds))
+        warn = i18n.tr("每个开放端口最多尝试 {} 次").format(len(plan.creds))
         if plan.missing:
-            warn = i18n.T("读取失败：") + i18n.SEP().join(plan.missing)
+            warn = i18n.tr("读取失败：") + i18n.sep().join(plan.missing)
         self.count.setToolTip(warn)
         if plan.missing:
             style_widget(self.count, "color:#c0392b;")
@@ -1480,7 +1480,7 @@ class WeakCredDialog(QDialog):
             return
         if plan.missing:
             QMessageBox.warning(self, "部分字典读取失败",
-                                i18n.F("以下文件没有参与本轮探测：\n{}",
+                                i18n.trf("以下文件没有参与本轮探测：\n{}",
                                        "\n".join(plan.missing)))
         self.result_base = base
         self.result_dicts = files
@@ -1520,7 +1520,7 @@ class ColorSwatchButton(QPushButton):
             return
         self._color = value
         self.setText(value.upper())
-        self.setToolTip(i18n.T("{}：{}（点击修改）").format(i18n.T(self._title), value))
+        self.setToolTip(i18n.tr("{}：{}（点击修改）").format(i18n.tr(self._title), value))
         self.setStyleSheet(
             f"background:{value};border:1px solid rgba(0,0,0,0.28);border-radius:7px;"
             f"color:{theme.readable_on(value)};font-family:Consolas,monospace;"
@@ -1663,11 +1663,11 @@ class ThemeDialog(QDialog):
             level, color = "尚可", p["ok_fg"]
         else:
             level, color = "偏低", p["warn_fg"]
-        extra = "" if ratio >= 4.5 else i18n.T("，正文会偏难读，建议提高亮度对比")
+        extra = "" if ratio >= 4.5 else i18n.tr("，正文会偏难读，建议提高亮度对比")
         self.hint.setText(
             f'<span style="color:{color}">'
-            + i18n.T("文字 / 背景对比度 {ratio:.1f}:1（{level}）").format(
-                ratio=ratio, level=i18n.T(level))
+            + i18n.tr("文字 / 背景对比度 {ratio:.1f}:1（{level}）").format(
+                ratio=ratio, level=i18n.tr(level))
             + f'</span>{extra}')
 
 
@@ -1721,9 +1721,9 @@ class SqlScriptDialog(QDialog):
             with open(path, "w", encoding="utf-8", newline="\n") as fh:
                 fh.write(self.edit.toPlainText())
         except OSError as exc:
-            QMessageBox.warning(self, "保存失败", i18n.F("无法写入脚本文件：{}", exc))
+            QMessageBox.warning(self, "保存失败", i18n.trf("无法写入脚本文件：{}", exc))
         else:
-            QMessageBox.information(self, "已保存", i18n.F("脚本已保存到：\n{}", path))
+            QMessageBox.information(self, "已保存", i18n.trf("脚本已保存到：\n{}", path))
 
 
 class SyslogStorageDialog(QDialog):
@@ -2067,12 +2067,12 @@ class SyslogHistoryDialog(QDialog):
                 if col == 3:
                     paint_item(item, kind)
                 self.table.setItem(r, col, item)
-        self.status.setText(i18n.F(
+        self.status.setText(i18n.trf(
             "查询完成：返回 {} 条（上限 {}）。结果按日志时间倒序显示。",
             len(self._rows), self.limit.value()))
 
     def _failed(self, message: str) -> None:
-        self.status.setText(i18n.F("查询失败：{}", message))
+        self.status.setText(i18n.trf("查询失败：{}", message))
         QMessageBox.warning(self, "查询失败", str(message))
 
     def _export(self) -> None:
@@ -2185,7 +2185,7 @@ class MainWindow(QMainWindow):
                    "this version.")
         else:
             msg = "界面语言已切换为简体中文。"
-        QMessageBox.information(self, i18n.T("提示"), msg)
+        QMessageBox.information(self, i18n.tr("提示"), msg)
 
     def _refresh_dynamic_texts(self) -> None:
         """切换语言后按当前状态重写动态生成的状态文本（结果预览行等）。"""
@@ -2219,9 +2219,9 @@ class MainWindow(QMainWindow):
             except Exception:
                 msg = getattr(self, "_wmi_env_msg", "")
             if self.wmi_ready:
-                wmi_env.setText(i18n.T("环境就绪：{}").format(msg))
+                wmi_env.setText(i18n.tr("环境就绪：{}").format(msg))
             else:
-                wmi_env.setText(i18n.T("当前环境不可执行 WMI 查询：{}（WMI 仅 Windows 支持，且需 PowerShell）").format(msg))
+                wmi_env.setText(i18n.tr("当前环境不可执行 WMI 查询：{}（WMI 仅 Windows 支持，且需 PowerShell）").format(msg))
 
     def closeEvent(self, event):
         """关闭窗口时统一停止线程/定时器/服务，避免 QThread 运行中销毁。"""
@@ -2479,7 +2479,7 @@ class MainWindow(QMainWindow):
         row_id = QHBoxLayout()
         self.ping_identify = QCheckBox("识别厂商 / 系统")
         self.ping_identify.setChecked(True)
-        self.ping_identify.setToolTip(i18n.T(
+        self.ping_identify.setToolTip(i18n.tr(
             "只读取本机 ARP / 邻居表并解析 ICMP 回包 TTL，不发送任何端口或协议探测包。\n"
             "厂商来自网卡 MAC 前缀与 IEEE 全量注册表（最长前缀匹配），跨网段目标拿不到 MAC，该列会留空。\n"
             "系统为 TTL 剩余值推测，只能区分大致家族，不代表确切版本。"))
@@ -2490,7 +2490,7 @@ class MainWindow(QMainWindow):
         # v10.15：主机名反查。PTR 随识别一起做（零发包）；内网探测需显式勾选。
         self.ping_netbios = QCheckBox("内网探测主机名")
         self.ping_netbios.setChecked(False)
-        self.ping_netbios.setToolTip(i18n.T(
+        self.ping_netbios.setToolTip(i18n.tr(
             "主动探测，会向局域网发查询包（默认关闭）：\n"
             "· NetBIOS：对同网段在线主机发 UDP 137 查组名（等价 nbtstat -A），"
             "现代 Windows 多已关闭 NBT，命中率低；\n"
@@ -2503,7 +2503,7 @@ class MainWindow(QMainWindow):
         # 厂商库状态：文本在首次显示后异步补（加载 6 万条约 200ms，别拖慢启动）
         self.vendor_db_btn = QPushButton("厂商库")
         self.vendor_db_btn.setObjectName("preset")
-        self.vendor_db_btn.setToolTip(i18n.T("厂商库：来自 IEEE 注册表。点击可联网更新到最新版本"))
+        self.vendor_db_btn.setToolTip(i18n.tr("厂商库：来自 IEEE 注册表。点击可联网更新到最新版本"))
         self.vendor_db_btn.clicked.connect(self._update_vendor_db)
         row_id.addWidget(self.vendor_db_btn)
         QTimer.singleShot(300, self._refresh_vendor_db_label)
@@ -2526,7 +2526,7 @@ class MainWindow(QMainWindow):
         self.ping_table.doubleClicked.connect(self._ping_cell_double)
         # 厂商列：默认宽度放不下 IEEE 的长名字，双击表头按内容自适应
         hdr = self.ping_table.horizontalHeader()
-        hdr.setToolTip(i18n.T("双击「厂商」表头可按内容自适应列宽；悬停单元格看完整厂商名与 MAC"))
+        hdr.setToolTip(i18n.tr("双击「厂商」表头可按内容自适应列宽；悬停单元格看完整厂商名与 MAC"))
         hdr.sectionDoubleClicked.connect(self._ping_header_double)
         # v10.9：右键把 ping 结果里的在线 IP 直接填入扫描 / SNMP / WMI 目标
         self.ping_table.setContextMenuPolicy(Qt.CustomContextMenu)
@@ -3054,8 +3054,8 @@ class MainWindow(QMainWindow):
         ok, msg = wmi_tool.check_powershell()
         self.wmi_ready = ok and wmi_tool.is_windows()
         self._wmi_env_msg = msg
-        tip = (i18n.T("环境就绪：{}").format(msg) if self.wmi_ready else
-               i18n.T("当前环境不可执行 WMI 查询：{}（WMI 仅 Windows 支持，且需 PowerShell）").format(msg))
+        tip = (i18n.tr("环境就绪：{}").format(msg) if self.wmi_ready else
+               i18n.tr("当前环境不可执行 WMI 查询：{}（WMI 仅 Windows 支持，且需 PowerShell）").format(msg))
         self.wmi_env = QLabel(tip)
         style_widget(self.wmi_env, "color:#15803d;" if self.wmi_ready else "color:#b45309;")
         self.wmi_env.setTextInteractionFlags(Qt.TextSelectableByMouse)
@@ -3162,9 +3162,9 @@ class MainWindow(QMainWindow):
         self.syslog_host = QComboBox()
         self.syslog_host.setEditable(True)
         self.syslog_host.setMinimumWidth(235)
-        self.syslog_host.addItem(i18n.T("{}（仅本机）").format(syslog_engine.LOOPBACK_HOST),
+        self.syslog_host.addItem(i18n.tr("{}（仅本机）").format(syslog_engine.LOOPBACK_HOST),
                                  userData=syslog_engine.LOOPBACK_HOST)
-        self.syslog_host.addItem(i18n.T("{}（所有网卡）").format(syslog_engine.WILDCARD_HOST),
+        self.syslog_host.addItem(i18n.tr("{}（所有网卡）").format(syslog_engine.WILDCARD_HOST),
                                  userData=syslog_engine.WILDCARD_HOST)
         self.syslog_host.setToolTip(
             "默认只监听本机；接收网络设备日志时选本机网卡 IP（只在该网卡收包），"
@@ -3277,7 +3277,7 @@ class MainWindow(QMainWindow):
         self.snmp_v3_box.setVisible(v3_mode)
         self.snmp_community.setEnabled(not v3_mode)
         self.snmp_community.setToolTip(
-            i18n.T("SNMPv3 使用 USM 用户认证，不再使用 community") if v3_mode else "")
+            i18n.tr("SNMPv3 使用 USM 用户认证，不再使用 community") if v3_mode else "")
         level = self.snmp_v3_level.currentData()
         need_auth = level in ("authNoPriv", "authPriv")
         need_priv = level == "authPriv"
@@ -3398,10 +3398,10 @@ class MainWindow(QMainWindow):
         if not busy:
             return False
         QMessageBox.information(
-            self, i18n.T("任务正在运行"),
-            i18n.F("正在执行{}，请先停止当前任务后再开始{}。",
-                   i18n.T(self._TASK_LABELS.get(busy, busy)),
-                   i18n.T(self._TASK_LABELS.get(next_kind, next_kind))))
+            self, i18n.tr("任务正在运行"),
+            i18n.trf("正在执行{}，请先停止当前任务后再开始{}。",
+                   i18n.tr(self._TASK_LABELS.get(busy, busy)),
+                   i18n.tr(self._TASK_LABELS.get(next_kind, next_kind))))
         return True
 
     def _start_ping(self):
@@ -3424,7 +3424,7 @@ class MainWindow(QMainWindow):
         self.ping_feed.reset()
         self.ping_results.clear()
         self.ping_table.setRowCount(0)
-        self.ping_stats.setText(i18n.F("正在 Ping {} 个目标...", len(hosts)))
+        self.ping_stats.setText(i18n.trf("正在 Ping {} 个目标...", len(hosts)))
         self.ping_bar.setValue(0)
         self.ping_bar.setVisible(True)
         self._set_running("ping", True)
@@ -3486,12 +3486,12 @@ class MainWindow(QMainWindow):
         alive = bool(r.get("alive"))
         host_item = QTableWidgetItem(host)
         host_item.setData(Qt.UserRole, ip if alive else "")
-        host_item.setToolTip(i18n.T("双击扫描此 IP 端口") if alive else "")
+        host_item.setToolTip(i18n.tr("双击扫描此 IP 端口") if alive else "")
         host_item.setTextAlignment(Qt.AlignLeft | Qt.AlignVCenter)
         t.setItem(row, 0, host_item)
         st = "alive" if alive else "dead"
         txt, kind = STATUS_TEXT[st]
-        txt = i18n.T(txt)
+        txt = i18n.tr(txt)
         t.setItem(row, 1, status_item(txt, kind))
         ip_item = QTableWidgetItem(ip)
         ip_item.setTextAlignment(Qt.AlignLeft | Qt.AlignVCenter)
@@ -3572,13 +3572,13 @@ class MainWindow(QMainWindow):
         if not alive:
             v_text, v_tip = "-", ""
         elif vendor:
-            name = i18n.T(vendor)
+            name = i18n.tr(vendor)
             v_text = device_id.short_vendor(name)
-            v_tip = i18n.F("{}\nMAC {}", vendor, mac) if mac else vendor
+            v_tip = i18n.trf("{}\nMAC {}", vendor, mac) if mac else vendor
         elif mac:
-            v_text, v_tip = mac, i18n.T("未在厂商库中，可外挂 oui.json 补全")
+            v_text, v_tip = mac, i18n.tr("未在厂商库中，可外挂 oui.json 补全")
         elif identify_on:
-            v_text, v_tip = "-", i18n.T("跨网段或尚未与本机通信，取不到 MAC")
+            v_text, v_tip = "-", i18n.tr("跨网段或尚未与本机通信，取不到 MAC")
         else:
             v_text, v_tip = "-", ""
         v_item = QTableWidgetItem(v_text)
@@ -3587,17 +3587,17 @@ class MainWindow(QMainWindow):
         t.setItem(row, 3, v_item)
 
         key = r.get("os_hint") or ""
-        os_text = i18n.T(self.OS_LABEL.get(key, "")) if key else "-"
+        os_text = i18n.tr(self.OS_LABEL.get(key, "")) if key else "-"
         hops = r.get("os_hops") or 0
         ttl = r.get("ttl")
         if not identify_on and not key:
             os_tip = ""
         elif key == "local":
-            os_tip = i18n.T("本机回环地址，不做系统推断")
+            os_tip = i18n.tr("本机回环地址，不做系统推断")
         elif key:
-            os_tip = i18n.F("依据 ICMP 剩余 TTL={}，推断经过约 {} 跳；仅供参考", ttl, hops)
+            os_tip = i18n.trf("依据 ICMP 剩余 TTL={}，推断经过约 {} 跳；仅供参考", ttl, hops)
         else:
-            os_tip = i18n.T("未收到带 TTL 的回包")
+            os_tip = i18n.tr("未收到带 TTL 的回包")
         o_item = QTableWidgetItem(os_text)
         o_item.setTextAlignment(Qt.AlignLeft | Qt.AlignVCenter)
         o_item.setToolTip(os_tip)
@@ -3609,11 +3609,11 @@ class MainWindow(QMainWindow):
         hn_item.setTextAlignment(Qt.AlignLeft | Qt.AlignVCenter)
         if alive and hn:
             if hn.endswith(".local"):
-                tip = i18n.F("{}\n来自 mDNS 服务浏览（组播）广播的主机名", hn)
+                tip = i18n.trf("{}\n来自 mDNS 服务浏览（组播）广播的主机名", hn)
             elif "." in hn:
-                tip = i18n.F("{}\n来自 DNS 反向解析（PTR），域名后缀可能由本地解析器补全", hn)
+                tip = i18n.trf("{}\n来自 DNS 反向解析（PTR），域名后缀可能由本地解析器补全", hn)
             else:
-                tip = i18n.F("{}\n来自 DNS 反向解析（PTR）或内网探测", hn)
+                tip = i18n.trf("{}\n来自 DNS 反向解析（PTR）或内网探测", hn)
             hn_item.setToolTip(tip)
         t.setItem(row, 5, hn_item)
 
@@ -3712,22 +3712,22 @@ class MainWindow(QMainWindow):
         try:
             st = device_id.oui_status()
         except Exception:                            # noqa: BLE001
-            btn.setText(i18n.T("厂商库"))
+            btn.setText(i18n.tr("厂商库"))
             return
         source = {"cache": "已更新", "bundled": "随包快照", "curated": "精选"}.get(
             st.get("source", ""), "")
-        btn.setText(i18n.F("厂商库 {}{}", f"{st.get('entries', 0):,}",
-                           f" · {i18n.T(source)}" if source else ""))
-        tip = [i18n.F("厂商库：{} 条前缀（IEEE MA-L / MA-M / MA-S / IAB / CID）",
+        btn.setText(i18n.trf("厂商库 {}{}", f"{st.get('entries', 0):,}",
+                           f" · {i18n.tr(source)}" if source else ""))
+        tip = [i18n.trf("厂商库：{} 条前缀（IEEE MA-L / MA-M / MA-S / IAB / CID）",
                       f"{st.get('entries', 0):,}"),
-               i18n.T("按 9 → 7 → 6 位十六进制做最长前缀匹配"),
-               i18n.T("点击可联网更新到最新版本")]
+               i18n.tr("按 9 → 7 → 6 位十六进制做最长前缀匹配"),
+               i18n.tr("点击可联网更新到最新版本")]
         if st.get("updated"):
-            tip.append(i18n.F("上次更新：{}", st["updated"].replace("T", " ")))
+            tip.append(i18n.trf("上次更新：{}", st["updated"].replace("T", " ")))
             if st.get("stale"):
-                tip.append(i18n.F("已超过 {} 天，建议更新", device_id.OUI_CACHE_TTL_DAYS))
+                tip.append(i18n.trf("已超过 {} 天，建议更新", device_id.OUI_CACHE_TTL_DAYS))
         elif st.get("has_snapshot"):
-            tip.append(i18n.T("当前为随包快照，可联网更新到最新"))
+            tip.append(i18n.tr("当前为随包快照，可联网更新到最新"))
         btn.setToolTip("\n".join(tip))
 
     def _update_vendor_db(self):
@@ -3737,8 +3737,8 @@ class MainWindow(QMainWindow):
             self._abort_vendor_db()                  # 二次点击 = 中止
             return
         answer = QMessageBox.question(
-            self, i18n.T("更新厂商库"),
-            i18n.T("从 IEEE 官方注册表下载全量厂商库（5 个 CSV，约 6 MB），"
+            self, i18n.tr("更新厂商库"),
+            i18n.tr("从 IEEE 官方注册表下载全量厂商库（5 个 CSV，约 6 MB），"
                    "写入本地缓存后立即生效。\n\n"
                    "需要联网，慢速网络可能要几分钟；下载期间可再次点击按钮中止。"
                    "是否继续？"),
@@ -3746,7 +3746,7 @@ class MainWindow(QMainWindow):
         if answer != QMessageBox.Yes:
             return
         self.vendor_db_btn.setEnabled(True)          # 保持可点，用于中止
-        self.vendor_db_btn.setText(i18n.T("更新中…"))
+        self.vendor_db_btn.setText(i18n.tr("更新中…"))
         w = OuiUpdateWorker()
         w.signals.progress.connect(self._on_vendor_db_progress)
         w.signals.finished.connect(self._on_vendor_db_done)
@@ -3758,7 +3758,7 @@ class MainWindow(QMainWindow):
     def _on_vendor_db_progress(self, done, total):
         btn = getattr(self, "vendor_db_btn", None)
         if btn is not None:
-            btn.setText(i18n.F("更新中… {}/{}", done, total))
+            btn.setText(i18n.trf("更新中… {}/{}", done, total))
 
     def _abort_vendor_db(self):
         worker = getattr(self, "vendor_db_worker", None)
@@ -3775,17 +3775,17 @@ class MainWindow(QMainWindow):
         # 库里前缀变多了，已有行的厂商要按新表重算一遍
         self._maybe_identify()
         QMessageBox.information(
-            self, i18n.T("更新完成"),
-            i18n.F("厂商库已更新：{} 条前缀。", f"{status.get('entries', 0):,}"))
+            self, i18n.tr("更新完成"),
+            i18n.trf("厂商库已更新：{} 条前缀。", f"{status.get('entries', 0):,}"))
 
     @Slot(str)
     def _on_vendor_db_error(self, message):
         self.vendor_db_btn.setEnabled(True)
         self._refresh_vendor_db_label()
         QMessageBox.warning(
-            self, i18n.T("更新失败"),
-            i18n.F("无法更新厂商库：{}", message) + "\n\n" +
-            i18n.T("现有库继续可用，识别功能不受影响。"))
+            self, i18n.tr("更新失败"),
+            i18n.trf("无法更新厂商库：{}", message) + "\n\n" +
+            i18n.tr("现有库继续可用，识别功能不受影响。"))
 
     def _start_scan(self):
         if self._guard_busy("scan"):
@@ -3802,8 +3802,8 @@ class MainWindow(QMainWindow):
         task_count = len(hosts) * len(ports)
         if task_count > SCAN_CONFIRM_THRESHOLD:
             ok = QMessageBox.question(
-                self, i18n.T("扫描规模确认"),
-                i18n.F("本次将扫描 {} 个目标 × {} 个端口，共 {} 项，可能需要很长时间。"
+                self, i18n.tr("扫描规模确认"),
+                i18n.trf("本次将扫描 {} 个目标 × {} 个端口，共 {} 项，可能需要很长时间。"
                        "\n\n建议先缩小端口范围或目标数量。是否继续？",
                        len(hosts), len(ports), f"{task_count:,}"),
                 QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
@@ -3817,10 +3817,10 @@ class MainWindow(QMainWindow):
             if issues:
                 QMessageBox.warning(
                     self, "端口:协议 格式有误",
-                    i18n.F("以下片段无法识别：{}\n\n正确写法示例：3389:rdp, 2323:telnet, "
+                    i18n.trf("以下片段无法识别：{}\n\n正确写法示例：3389:rdp, 2323:telnet, "
                            "9000:https\n支持的协议：ftp ssh telnet rdp smtp smtps http "
                            "https mysql postgres redis mongodb es memcached docker smb "
-                           "vnc snmp", i18n.SEP().join(issues)))
+                           "vnc snmp", i18n.sep().join(issues)))
                 return
         self._portmap = port_map
         # 外挂字典在每次开始扫描时重新读取（文件可能刚被改过），再与内置字典联合去重
@@ -3829,7 +3829,7 @@ class MainWindow(QMainWindow):
             if plan.missing:
                 ok = QMessageBox.question(
                     self, "外挂字典读取失败",
-                    i18n.F("以下文件无法使用，本轮将跳过：\n{}\n\n是否继续扫描？",
+                    i18n.trf("以下文件无法使用，本轮将跳过：\n{}\n\n是否继续扫描？",
                            "\n".join(plan.missing)))
                 if ok != QMessageBox.Yes:
                     return
@@ -3853,14 +3853,14 @@ class MainWindow(QMainWindow):
         tip = ""
         if weak_on:
             if plan.files:
-                tip = i18n.F("，随后探测弱口令（内置 {} 组 + 外挂 {} 个文件 → {} 组）",
+                tip = i18n.trf("，随后探测弱口令（内置 {} 组 + 外挂 {} 个文件 → {} 组）",
                              plan.base, len(plan.files), len(plan.creds))
             else:
-                tip = i18n.F("，随后探测弱口令（字典 {} 组）", len(plan.creds))
+                tip = i18n.trf("，随后探测弱口令（字典 {} 组）", len(plan.creds))
             if port_map:
-                tip += i18n.F("，{} 个自定义端口协议", len(port_map))
+                tip += i18n.trf("，{} 个自定义端口协议", len(port_map))
         self.scan_stats.setText(
-            i18n.F("正在扫描 {} 主机 × {} 端口 = {} 项{}...",
+            i18n.trf("正在扫描 {} 主机 × {} 端口 = {} 项{}...",
                    len(hosts), len(ports), len(hosts) * len(ports), tip))
         self.scan_bar.setValue(0)
         self.scan_bar.setVisible(True)
@@ -3909,10 +3909,10 @@ class MainWindow(QMainWindow):
             # 探测结论比端口行先到（skip 类几乎是瞬间返回），补写回去
             self._set_weak_cell(row, early)
         else:
-            weak_item = QTableWidgetItem(i18n.T("探测中…") if pending else "-")
+            weak_item = QTableWidgetItem(i18n.tr("探测中…") if pending else "-")
             weak_item.setTextAlignment(Qt.AlignCenter)
             paint_item(weak_item, "fg:muted_weak")
-            weak_item.setToolTip("" if pending else i18n.T("未做弱口令探测"))
+            weak_item.setToolTip("" if pending else i18n.tr("未做弱口令探测"))
             t.setItem(row, 4, weak_item)
         svc_text = r.get("service", "") or ""
         if svc_text in ("", "unknown"):
@@ -3925,7 +3925,7 @@ class MainWindow(QMainWindow):
         svc.setTextAlignment(Qt.AlignCenter)
         fp = r.get("fingerprint", "") or ""
         if fp:
-            svc.setToolTip(i18n.F("指纹命中：{}", fp))
+            svc.setToolTip(i18n.trf("指纹命中：{}", fp))
         t.setItem(row, 5, svc)
         banner_text = (f"[{fp}] " if fp else "") + (r.get("banner", "") or "-")
         # 横幅常带 CRLF（Telnet/FTP 多行欢迎语），单行展示避免撑破固定行高
@@ -3944,7 +3944,7 @@ class MainWindow(QMainWindow):
             plan = weakpass.build_creds(self.weak_base, self.weak_dicts, self.weak_dict_mode)
             ok = QMessageBox.question(
                 self, "弱口令探测",
-                i18n.F("将用字典对开放端口尝试登录（FTP/SSH/Telnet/SMTP/HTTP/MySQL/PG/Redis…），"
+                i18n.trf("将用字典对开放端口尝试登录（FTP/SSH/Telnet/SMTP/HTTP/MySQL/PG/Redis…），"
                        "并检测未授权访问。\n\n{}\n\n仅用于你已获得授权的资产；"
                        "部分设备有账户锁定策略。是否继续？", plan.summary()),
             )
@@ -3970,13 +3970,13 @@ class MainWindow(QMainWindow):
         """把当前字典规模写进「探测设置…」的提示里，免得每次都要打开对话框确认。"""
         plan = self.weak_plan or weakpass.build_creds(
             self.weak_base, self.weak_dicts, self.weak_dict_mode)
-        lines = [i18n.T("字典（含按资产类型的预设）、外挂字典文件与 Web 登录探测参数"),
+        lines = [i18n.tr("字典（含按资产类型的预设）、外挂字典文件与 Web 登录探测参数"),
                  plan.summary()]
         if self.weak_dicts:
-            lines.append(i18n.T("外挂：{}").format(
-                i18n.SEP().join(os.path.basename(p) for p in self.weak_dicts)))
+            lines.append(i18n.tr("外挂：{}").format(
+                i18n.sep().join(os.path.basename(p) for p in self.weak_dicts)))
         if plan.missing:
-            lines.append(i18n.T("读取失败：") + i18n.SEP().join(plan.missing))
+            lines.append(i18n.tr("读取失败：") + i18n.sep().join(plan.missing))
         self.weak_dict_btn.setToolTip("\n".join(lines))
         if plan.missing:
             style_widget(self.weak_dict_btn, "color:#c0392b;")
@@ -3991,17 +3991,17 @@ class MainWindow(QMainWindow):
         self.fp_files, self.fp_enabled = dlg.files, dlg.enabled
         rules = protocol_detect.rules_from_files(self.fp_files, self.fp_enabled)
         self.fp_rules = rules
-        tip = i18n.T("当前生效 {} 条规则（{} 个来源）").format(
+        tip = i18n.tr("当前生效 {} 条规则（{} 个来源）").format(
             rules.count, len(rules.loaded_files))
         if self.fp_files:
-            tip += "\n" + i18n.T("外挂：{}").format(
-                i18n.SEP().join(os.path.basename(p) for p in self.fp_files))
+            tip += "\n" + i18n.tr("外挂：{}").format(
+                i18n.sep().join(os.path.basename(p) for p in self.fp_files))
         self.fp_btn.setToolTip(tip)
         if rules.errors:
-            QMessageBox.warning(self, i18n.T("部分规则未加载"), "\n".join(rules.errors))
+            QMessageBox.warning(self, i18n.tr("部分规则未加载"), "\n".join(rules.errors))
         else:
-            QMessageBox.information(self, i18n.T("指纹库已更新"),
-                                    i18n.T("已在后续扫描中生效：{}").format(tip))
+            QMessageBox.information(self, i18n.tr("指纹库已更新"),
+                                    i18n.tr("已在后续扫描中生效：{}").format(tip))
 
     # ---- 报告导出（CSV / JSON） ----
     def _export_table(self, kind: str, title: str, table, meta: dict) -> bool:
@@ -4031,9 +4031,9 @@ class MainWindow(QMainWindow):
             else:
                 n = report.write_csv(path, headers, rows, meta)
         except (OSError, ValueError) as exc:
-            QMessageBox.warning(self, "导出失败", i18n.F("无法写入 {}：\n{}", path, exc))
+            QMessageBox.warning(self, "导出失败", i18n.trf("无法写入 {}：\n{}", path, exc))
             return False
-        QMessageBox.information(self, "导出完成", i18n.F("已导出 {} 行到：\n{}", n, path))
+        QMessageBox.information(self, "导出完成", i18n.trf("已导出 {} 行到：\n{}", n, path))
         return True
 
     def _export_ping(self):
@@ -4112,7 +4112,7 @@ class MainWindow(QMainWindow):
         self.wmi_run.setEnabled(True)
         err = data.get("error", "")
         if err:
-            self.wmi_stats.setText(i18n.F(
+            self.wmi_stats.setText(i18n.trf(
                 '<font color="{}">查询失败：</font>{}',
                 theme.current()["bad_fg"], err))
             self.wmi_table.setRowCount(0)
@@ -4139,7 +4139,7 @@ class MainWindow(QMainWindow):
         self.wmi_table.setSortingEnabled(True)
         proto = str(data.get("protocol", "") or "").lower()
         via = {"dcom": " · DCOM", "wsman": " · WinRM"}.get(proto, "")
-        self.wmi_stats.setText(i18n.F(
+        self.wmi_stats.setText(i18n.trf(
             "查询完成：{} 行 / {} 列 · 耗时 {} 秒{}",
             len(rows), len(cols), f"{data.get('elapsed', 0):.2f}", via))
         self._replay_filter(self.wmi_table, self.wmi_filter, set(range(len(cols))))
@@ -4219,12 +4219,12 @@ class MainWindow(QMainWindow):
         if host == syslog_engine.WILDCARD_HOST:
             ips = self._syslog_nic_items()
             if ips:
-                shown = i18n.SEP().join(ips[:4]) + ("…" if len(ips) > 4 else "")
-                return i18n.T("所有网卡 · 设备侧可指向 {}").format(shown)
-            return i18n.T("所有网卡")
+                shown = i18n.sep().join(ips[:4]) + ("…" if len(ips) > 4 else "")
+                return i18n.tr("所有网卡 · 设备侧可指向 {}").format(shown)
+            return i18n.tr("所有网卡")
         if host == syslog_engine.LOOPBACK_HOST:
-            return i18n.T("仅本机 · 等待日志…")
-        return i18n.T("等待日志…")
+            return i18n.tr("仅本机 · 等待日志…")
+        return i18n.tr("等待日志…")
 
     @Slot()
     def _refresh_syslog_nics(self):
@@ -4236,7 +4236,7 @@ class MainWindow(QMainWindow):
             # 不标记「已扫描」：ipconfig 偶发失败（杀软拦截、系统繁忙）时，
             # 下次进页签还能再试，否则下拉里永远只剩 127.0.0.1 / 0.0.0.0。
             if not self.syslog_receiver.running:
-                self.syslog_stats.setText(i18n.T("网卡识别失败：{}").format(exc))
+                self.syslog_stats.setText(i18n.tr("网卡识别失败：{}").format(exc))
             return
 
         seen: list[str] = []
@@ -4248,13 +4248,13 @@ class MainWindow(QMainWindow):
 
         self.syslog_host.blockSignals(True)
         self.syslog_host.clear()
-        self.syslog_host.addItem(i18n.T("{}（仅本机）").format(syslog_engine.LOOPBACK_HOST),
+        self.syslog_host.addItem(i18n.tr("{}（仅本机）").format(syslog_engine.LOOPBACK_HOST),
                                  userData=syslog_engine.LOOPBACK_HOST)
-        self.syslog_host.addItem(i18n.T("{}（所有网卡）").format(syslog_engine.WILDCARD_HOST),
+        self.syslog_host.addItem(i18n.tr("{}（所有网卡）").format(syslog_engine.WILDCARD_HOST),
                                  userData=syslog_engine.WILDCARD_HOST)
         for n in nets:
             # 全角括号是中文标点：英文界面里应是 "ip (adapter name)"
-            label = i18n.F("{}（{}）", n.ip, i18n.adapter_name(n.name))
+            label = i18n.trf("{}（{}）", n.ip, i18n.adapter_name(n.name))
             if self.syslog_host.findData(n.ip) < 0 and \
                     not any(self.syslog_host.itemText(i) == label
                             for i in range(self.syslog_host.count())):
@@ -4266,19 +4266,19 @@ class MainWindow(QMainWindow):
             self.syslog_host.setEditText(current)
         self.syslog_host.blockSignals(False)
 
-        tip = (i18n.T("默认只监听本机；接收网络设备日志时选本机网卡 IP（只在该网卡收包），"
+        tip = (i18n.tr("默认只监听本机；接收网络设备日志时选本机网卡 IP（只在该网卡收包），"
                       "或选 0.0.0.0（所有网卡）。该服务无认证，请勿在不可信网络开放。"))
         if seen:
-            tip += "\n" + i18n.T("本机地址：{}").format(i18n.SEP().join(seen))
+            tip += "\n" + i18n.tr("本机地址：{}").format(i18n.sep().join(seen))
         self.syslog_host.setToolTip(tip)
 
         if not self.syslog_receiver.running:
             if seen:
                 self.syslog_stats.setText(
-                    i18n.T("服务未启动 · 已识别 {} 个本机地址 · 默认 UDP 1514").format(len(seen)))
+                    i18n.tr("服务未启动 · 已识别 {} 个本机地址 · 默认 UDP 1514").format(len(seen)))
             else:
                 self.syslog_stats.setText(
-                    i18n.T("服务未启动 · 未识别到活动网卡（仅可监听本机）"))
+                    i18n.tr("服务未启动 · 未识别到活动网卡（仅可监听本机）"))
 
     # ---------- v10.10：Syslog 存储后端 ----------
     def _make_syslog_store(self, cfg: dict):
@@ -4298,10 +4298,10 @@ class MainWindow(QMainWindow):
         try:
             text = syslog_storage.describe(self.syslog_storage_cfg)
         except Exception as exc:
-            text = i18n.T("存储配置异常：") + str(exc)
+            text = i18n.tr("存储配置异常：") + str(exc)
         if self.syslog_store_error:
-            text += "　⚠ " + i18n.T("已回退本地 SQLite：{}").format(self.syslog_store_error)
-        label.setText(i18n.T("存储：") + text)
+            text += "　⚠ " + i18n.tr("已回退本地 SQLite：{}").format(self.syslog_store_error)
+        label.setText(i18n.tr("存储：") + text)
         label.setToolTip(text)
 
     def _apply_syslog_storage(self):
@@ -4344,13 +4344,13 @@ class MainWindow(QMainWindow):
         if self.syslog_store_error:
             QMessageBox.warning(
                 self, "存储后端不可用",
-                i18n.F("{}\n\n已临时回退到本地 SQLite，日志仍可接收。",
+                i18n.trf("{}\n\n已临时回退到本地 SQLite，日志仍可接收。",
                        self.syslog_store_error))
         host = self._syslog_bind_addr()
         if not host:
             QMessageBox.warning(
                 self, "监听地址不合法",
-                i18n.F("「{}」不是合法的 IP 地址。\n"
+                i18n.trf("「{}」不是合法的 IP 地址。\n"
                        "请从下拉列表选择本机网卡，或手动输入 IPv4 地址（如 192.168.1.10）。",
                        self.syslog_host.currentText()))
             return
@@ -4363,7 +4363,7 @@ class MainWindow(QMainWindow):
         except Exception as exc:
             QMessageBox.warning(
                 self, "服务启动失败",
-                i18n.F("无法监听 {}:{}：\n{}\n\n请检查端口是否被占用、"
+                i18n.trf("无法监听 {}:{}：\n{}\n\n请检查端口是否被占用、"
                        "该地址是否属于本机，或改用其它端口（如 1514、5140）。",
                        host, self.syslog_port.value(), exc))
             return
@@ -4373,7 +4373,7 @@ class MainWindow(QMainWindow):
         self.syslog_start.setEnabled(False)
         self.syslog_stop.setEnabled(True)
         self.syslog_stats.setText(
-            i18n.T("服务运行中：{} {}:{} · {}").format(
+            i18n.tr("服务运行中：{} {}:{} · {}").format(
                 self.syslog_proto.currentText().upper(),
                 host, self.syslog_port.value(), self._syslog_bind_hint(host)))
 
@@ -4386,12 +4386,12 @@ class MainWindow(QMainWindow):
         self.syslog_stop.setEnabled(False)
         st = self.syslog_receiver.stats
         self.syslog_stats.setText(
-            i18n.T("服务已停止 · 接收 {} / 解析 {} / 丢弃 {} 条").format(
+            i18n.tr("服务已停止 · 接收 {} / 解析 {} / 丢弃 {} 条").format(
                 st.get('received', 0), st.get('parsed', 0), st.get('dropped', 0)))
 
     def _syslog_send_test(self):
         if not self.syslog_receiver.running:
-            QMessageBox.information(self, i18n.T("服务未启动"), i18n.T("请先启动 Syslog 服务。"))
+            QMessageBox.information(self, i18n.tr("服务未启动"), i18n.tr("请先启动 Syslog 服务。"))
             return
         try:
             # 绑在具体网卡时发往该网卡地址，才算真正验证这条链路可用；
@@ -4402,8 +4402,8 @@ class MainWindow(QMainWindow):
         except Exception as exc:
             QMessageBox.warning(self, "发送失败", str(exc))
             return
-        QMessageBox.information(self, i18n.T("测试日志已发送"),
-                                i18n.T("已向 {}:{} 发送 {} 条测试日志。").format(
+        QMessageBox.information(self, i18n.tr("测试日志已发送"),
+                                i18n.tr("已向 {}:{} 发送 {} 条测试日志。").format(
                                     target, self.syslog_port.value(), n))
 
     def _syslog_prune(self):
@@ -4412,7 +4412,7 @@ class MainWindow(QMainWindow):
         except Exception as exc:
             QMessageBox.warning(self, "清理失败", str(exc))
             return
-        QMessageBox.information(self, i18n.T("清理完成"), i18n.T("已删除 {} 条过期日志。").format(n))
+        QMessageBox.information(self, i18n.tr("清理完成"), i18n.tr("已删除 {} 条过期日志。").format(n))
 
     def _open_syslog_history(self):
         dlg = SyslogHistoryDialog(self.syslog_store, self)
@@ -4442,10 +4442,10 @@ class MainWindow(QMainWindow):
         st = self.syslog_receiver.stats
         counts = self.syslog_store.counts()
         self.syslog_stats.setText(
-            i18n.T("服务运行中 · 接收 {} / 解析 {} / 丢弃 {} · 存储 {} 条 · 预警 {} 次").format(
+            i18n.tr("服务运行中 · 接收 {} / 解析 {} / 丢弃 {} · 存储 {} 条 · 预警 {} 次").format(
                 st.get('received', 0), st.get('parsed', 0), st.get('dropped', 0),
                 counts.get('total', 0), self.syslog_alerts.stats().get('fired', 0))
-            + ("　⚠ " + i18n.T("存储异常，已回退本地库") if self.syslog_store_error else ""))
+            + ("　⚠ " + i18n.tr("存储异常，已回退本地库") if self.syslog_store_error else ""))
 
     def _append_syslog_rows(self, events):
         t = self.syslog_table
@@ -4465,7 +4465,7 @@ class MainWindow(QMainWindow):
             for c, val in enumerate(values):
                 # 分类名是内置词条（「系统告警」等）：日志在运行中源源写入，
                 # 不在写入时翻译，英文界面下就会一直冒出中文。
-                item = QTableWidgetItem(i18n.T(str(val)) if c == 6 else str(val))
+                item = QTableWidgetItem(i18n.tr(str(val)) if c == 6 else str(val))
                 if c == 3:
                     paint_item(item, sev_kind)
                 t.setItem(r, c, item)
@@ -4517,7 +4517,9 @@ class MainWindow(QMainWindow):
         port_s = str(port)
         for row in range(t.rowCount()):
             h, p = t.item(row, 0), t.item(row, 1)
-            if h and p and h.text() == host and p.text() == port_s:
+            if h is None or p is None:
+                continue
+            if h.text() == host and p.text() == port_s:
                 return row
         return None
 
@@ -4552,7 +4554,7 @@ class MainWindow(QMainWindow):
             text, kind = f"! {detail}", "warn_soft"
         else:
             text, kind = detail, "muted"
-        item = QTableWidgetItem(i18n.PT(text))
+        item = QTableWidgetItem(i18n.trs(text))
         # 存中文原文：说明是拼出来的动态句，靠译文反查不回去
         item.setData(i18n.ORIG_ROLE, text)
         item.setTextAlignment(Qt.AlignCenter)
@@ -4562,7 +4564,7 @@ class MainWindow(QMainWindow):
         tip = (f"{weakpass.CHECKER_LABEL.get(data.get('service', ''), data.get('service', ''))}"
                f" · {status}\n{detail}")
         item.setData(i18n.ORIG_TIP_ROLE, tip)
-        item.setToolTip(i18n.PT(tip))
+        item.setToolTip(i18n.trs(tip))
         self.scan_table.setItem(row, 4, item)
 
     @Slot(object, bool)
@@ -4606,7 +4608,7 @@ class MainWindow(QMainWindow):
             return
         self.trace_table.setRowCount(0)
         self.trace_table.setSortingEnabled(False)
-        self.trace_stats.setText(i18n.F("正在跟踪到 {} 的路由...", target))
+        self.trace_stats.setText(i18n.trf("正在跟踪到 {} 的路由...", target))
         self.trace_bar.setValue(0)
         self.trace_bar.setMaximum(self.trace_hops.value())
         self.trace_bar.setVisible(True)
@@ -4635,7 +4637,7 @@ class MainWindow(QMainWindow):
         ip = h.get("ip", "")
         ip_item = QTableWidgetItem(ip or "-")
         ip_item.setData(Qt.UserRole, ip)
-        ip_item.setToolTip(i18n.T("双击扫描此 IP 端口") if ip else "")
+        ip_item.setToolTip(i18n.tr("双击扫描此 IP 端口") if ip else "")
         ip_item.setTextAlignment(Qt.AlignLeft | Qt.AlignVCenter)
         t.setItem(row, 1, ip_item)
         host_item = QTableWidgetItem(h.get("host", "") or "-")
@@ -4651,7 +4653,7 @@ class MainWindow(QMainWindow):
             t.setItem(row, col, item)
         ok = h.get("status") == "ok"
         txt, kind = STATUS_TEXT["respond" if ok else "timeout"]
-        txt = i18n.T(txt)
+        txt = i18n.tr(txt)
         t.setItem(row, 7, status_item(txt, kind))
 
     @Slot(object, bool)
@@ -4664,12 +4666,12 @@ class MainWindow(QMainWindow):
         if cancelled:
             set_stats(self.trace_stats, [
                 ("状态", "已停止"),
-                ("跟踪跳数", i18n.F("{} 跳", len(results))),
+                ("跟踪跳数", i18n.trf("{} 跳", len(results))),
             ])
         else:
             set_stats(self.trace_stats, [
                 ("目标", str(self.trace_target.text().strip())),
-                ("跟踪跳数", i18n.F("{} 跳", len(results))),
+                ("跟踪跳数", i18n.trf("{} 跳", len(results))),
                 ("响应跳数", str(ok)),
                 ("终点 IP", last or "-"),
             ])
@@ -4688,7 +4690,7 @@ class MainWindow(QMainWindow):
         self.dig_table.setRowCount(0)
         self.dig_table.setSortingEnabled(False)
         self.dig_detail.clear()
-        self.dig_stats.setText(i18n.F(
+        self.dig_stats.setText(i18n.trf(
             "正在查询 {} {} ...", domain, self.dig_rtype.currentText()))
         self._set_running("dig", True)
         w = DigWorker(domain, self.dig_rtype.currentText(), self.dig_server.text(),
@@ -4775,7 +4777,7 @@ class MainWindow(QMainWindow):
         try:
             results = oid_store.import_mib_files(paths)
         except Exception as exc:
-            QMessageBox.critical(self, "导入失败", i18n.F("解析 MIB 失败：{}", exc))
+            QMessageBox.critical(self, "导入失败", i18n.trf("解析 MIB 失败：{}", exc))
             return
         report_mib_import(self, results)
 
@@ -4800,10 +4802,11 @@ class MainWindow(QMainWindow):
         if converted:
             return converted
         data = self.snmp_oid.currentData()
-        if (isinstance(data, str) and data and re.fullmatch(r"\d+(\.\d+)+", data)
-                and self.snmp_oid.currentText().strip() == text
-                and text == self.snmp_oid.itemText(self.snmp_oid.currentIndex()).strip()):
-            return data
+        cur_text = self.snmp_oid.currentText().strip()
+        cur_item = self.snmp_oid.itemText(self.snmp_oid.currentIndex()).strip()
+        if isinstance(data, str) and data:
+            if re.fullmatch(r"\d+(\.\d+)+", data) and cur_text == text and text == cur_item:
+                return data
         return text
 
     def _start_snmp(self):
@@ -4816,7 +4819,7 @@ class MainWindow(QMainWindow):
         oid = self._resolve_snmp_oid()
         if not re.fullmatch(r"\d+(\.\d+)+", oid):
             QMessageBox.warning(self, "输入错误",
-                                i18n.F("起始 OID 无法识别：{}\n"
+                                i18n.trf("起始 OID 无法识别：{}\n"
                                        "可填点分 OID（1.3.6.1.2.1.1）、对象名（sysUpTime）"
                                        "或名称+索引（ifDescr.1）\n对象名需在「OID 映射」里能查到"
                                        "（导入对应 MIB 后可识别厂商 OID）", oid))
@@ -4849,7 +4852,7 @@ class MainWindow(QMainWindow):
         self.snmp_filter.clear()
         self._snmp_last = None
         self.snmp_stats.setToolTip("")
-        self.snmp_stats.setText(i18n.F("正在查询 {} 的 {} ...", target, oid))
+        self.snmp_stats.setText(i18n.trf("正在查询 {} 的 {} ...", target, oid))
         self.snmp_bar.setRange(0, 0)
         self.snmp_bar.setVisible(True)
         self._set_running("snmp", True)
@@ -4867,7 +4870,7 @@ class MainWindow(QMainWindow):
     def _on_snmp_batch(self, rows, count):
         for r in rows:
             self.snmp_feed.push(r)
-        self.snmp_stats.setText(i18n.F(
+        self.snmp_stats.setText(i18n.trf(
             "正在查询 {} ... 已获取 {} 行", self.snmp_target.text().strip(), count))
 
     def _append_snmp_row(self, r):
@@ -4957,7 +4960,7 @@ class MainWindow(QMainWindow):
                 self.snmp_stats.setText(
                     stats_html(items)
                     + f'<br><font color="{theme.current()["warn_fg"]}">'
-                      + i18n.T("该 OID 下没有返回数据：可能设备未实现该分支，"
+                      + i18n.tr("该 OID 下没有返回数据：可能设备未实现该分支，"
                                "或该账号只有部分视图权限。") + "</font>")
             self.snmp_stats.setToolTip(descr)
 
@@ -5039,26 +5042,26 @@ class MainWindow(QMainWindow):
         if kind == "ping":
             self.ping_run.setEnabled(not running)
             self.ping_stop.setEnabled(running)
-            self.ping_run.setText(i18n.T("运行中...") if running else i18n.T("开始 Ping"))
+            self.ping_run.setText(i18n.tr("运行中...") if running else i18n.tr("开始 Ping"))
             self.ping_bar.setVisible(running)
         elif kind == "scan":
             self.scan_run.setEnabled(not running)
             self.scan_stop.setEnabled(running)
-            self.scan_run.setText(i18n.T("扫描中...") if running else i18n.T("开始扫描"))
+            self.scan_run.setText(i18n.tr("扫描中...") if running else i18n.tr("开始扫描"))
             self.scan_bar.setVisible(running)
         elif kind == "trace":
             self.trace_run.setEnabled(not running)
             self.trace_stop.setEnabled(running)
-            self.trace_run.setText(i18n.T("跟踪中...") if running else i18n.T("开始跟踪"))
+            self.trace_run.setText(i18n.tr("跟踪中...") if running else i18n.tr("开始跟踪"))
             self.trace_bar.setVisible(running)
         elif kind == "snmp":
             self.snmp_run.setEnabled(not running)
             self.snmp_stop.setEnabled(running)
-            self.snmp_run.setText(i18n.T("查询中...") if running else i18n.T("开始查询"))
+            self.snmp_run.setText(i18n.tr("查询中...") if running else i18n.tr("开始查询"))
             self.snmp_bar.setVisible(running)
         else:
             self.dig_run.setEnabled(not running)
-            self.dig_run.setText(i18n.T("查询中...") if running else i18n.T("开始查询"))
+            self.dig_run.setText(i18n.tr("查询中...") if running else i18n.tr("开始查询"))
 
     def _stop_ping(self):
         if self.ping_worker:
@@ -5098,15 +5101,15 @@ class MainWindow(QMainWindow):
         try:
             nets = local_networks()
         except Exception:
-            self.net_hint.setText(i18n.T("识别失败"))
+            self.net_hint.setText(i18n.tr("识别失败"))
             return
         self.net_select.clear()
         # 这两处在按钮回调里动态生成：不走 T() 的话，切到英文后
         # 再点一次「识别本机网卡」就会把中文塞回去（重翻译只发生在切换瞬间）
-        self.net_select.addItem(i18n.T("选择本机网段填入..."))
+        self.net_select.addItem(i18n.tr("选择本机网段填入..."))
         for n in nets:
             self.net_select.addItem(f"{i18n.adapter_name(n.name)}  {n.ip} → {n.cidr}", userData=n.cidr)
-        self.net_hint.setText(i18n.F("识别到 {} 个 IP", len(nets)))
+        self.net_hint.setText(i18n.trf("识别到 {} 个 IP", len(nets)))
         self.net_select.setEnabled(bool(nets))
 
     @Slot(str)
@@ -5143,8 +5146,8 @@ class MainWindow(QMainWindow):
         btn = QPushButton("Ping 结果 ▾")
         btn.setObjectName("preset")
         btn.setMinimumWidth(96)          # 英文 "Ping Results ▾" 比中文长，不能写死
-        btn.setToolTip(i18n.F(
-            "从批量 Ping 的在线结果中选一个 IP 填入{}目标", i18n.T(kind)))
+        btn.setToolTip(i18n.trf(
+            "从批量 Ping 的在线结果中选一个 IP 填入{}目标", i18n.tr(kind)))
         btn.clicked.connect(
             lambda _=False, b=btn, e=line_edit, k=kind: self._show_ping_picker(b, e, k))
         hl.addWidget(btn)
@@ -5182,7 +5185,7 @@ class MainWindow(QMainWindow):
                                lambda _=False, v=ip, e=line_edit, k=kind:
                                self._set_target_from_ping(e, v, k))
             if len(choices) > limit:
-                act = menu.addAction(i18n.F(
+                act = menu.addAction(i18n.trf(
                     "仅显示前 {} 个（共 {} 个，可先用 Ping 过滤器缩小）",
                     limit, len(choices)))
                 act.setEnabled(False)
@@ -5225,15 +5228,15 @@ class MainWindow(QMainWindow):
         ip = host_item.data(Qt.UserRole) if host_item else ""
         menu = QMenu(self.ping_table)
         if not ip:
-            act = menu.addAction(i18n.T("该主机未在线，无法作为目标"))
+            act = menu.addAction(i18n.tr("该主机未在线，无法作为目标"))
             act.setEnabled(False)
         else:
-            menu.addAction(i18n.F("扫描 {} 的端口", ip),
+            menu.addAction(i18n.trf("扫描 {} 的端口", ip),
                            lambda _=False, v=ip: self._send_ping_ip("scan", v))
             menu.addSeparator()
-            menu.addAction(i18n.F("设为 SNMP 目标：{}", ip),
+            menu.addAction(i18n.trf("设为 SNMP 目标：{}", ip),
                            lambda _=False, v=ip: self._send_ping_ip("snmp", v))
-            menu.addAction(i18n.F("设为 WMI 目标：{}", ip),
+            menu.addAction(i18n.trf("设为 WMI 目标：{}", ip),
                            lambda _=False, v=ip: self._send_ping_ip("wmi", v))
         menu.exec(self.ping_table.viewport().mapToGlobal(pos))
 

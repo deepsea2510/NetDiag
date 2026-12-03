@@ -201,7 +201,7 @@ _EN = {
 }
 
 
-def T(key: str, **kw) -> str:
+def tr(key: str, **kw) -> str:
     """取文案并填充 ``{name}`` 占位符；缺键时回落到英文，再回落到键名。"""
     table = _ZH if LANG == ZH else _EN
     s = table.get(key) or _EN.get(key) or key
@@ -211,8 +211,8 @@ def T(key: str, **kw) -> str:
 
 
 def app_name() -> str:
-    return T("app")
+    return tr("app")
 
 
 def lnk_name() -> str:
-    return T("lnk")
+    return tr("lnk")

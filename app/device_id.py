@@ -38,6 +38,8 @@ from pathlib import Path
 from typing import Any, Callable, Iterable, Optional
 
 IS_WINDOWS = platform.system().lower() == "windows"
+# nbtstat 走绝对路径：PATH 被污染时不会执行到同名程序
+_NBTSTAT = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "nbtstat.exe")
 
 # ---------------------------------------------------------------------------
 # 厂商前缀库：三层来源，按「最长前缀」匹配
@@ -652,7 +654,7 @@ def netbios_name(ip: str, timeout: float = 1.5) -> str:
     if IS_WINDOWS:
         try:
             proc = subprocess.run(
-                ["nbtstat", "-A", ip],
+                [_NBTSTAT, "-A", ip],
                 stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                 timeout=timeout, creationflags=subprocess.CREATE_NO_WINDOW,
             )
@@ -720,7 +722,7 @@ def _mdns_collect(sock: socket.socket, qnames: Iterable[str], rdtype: Any,
     while time.time() < end:
         try:
             data, _addr = sock.recvfrom(9000)
-        except (socket.timeout, OSError):
+        except OSError:                      # socket.timeout 已并入 OSError
             continue
         try:
             msg = dns.message.from_wire(data)
@@ -775,10 +777,9 @@ def mdns_hostnames(timeout: float = 1.5, refresh: bool = False) -> dict[str, str
         # 响应者常把 SRV/A 塞在阶段二的 PTR 应答里（information leak 优化），
         # 所以三个阶段收到的记录汇总后统一配对，而不是只看第三阶段。
         pool: list[tuple[str, int, Any]] = []
-        types = [_mdns_target(rd) for name, rtype, rd in
-                 _mdns_collect(sock, ["_services._dns-sd._udp.local"],
-                               rt.PTR, min(0.6, timeout * 0.4))
-                 if rtype == rt.PTR]
+        service_probe = _mdns_collect(sock, ["_services._dns-sd._udp.local"], rt.PTR,
+                                     min(0.6, timeout * 0.4))
+        types = [_mdns_target(rd) for name, rtype, rd in service_probe if rtype == rt.PTR]
         types = list(dict.fromkeys(t for t in types if t))[:_MDNS_MAX_TYPES]
 
         if types:
@@ -822,7 +823,7 @@ def mdns_hostnames(timeout: float = 1.5, refresh: bool = False) -> dict[str, str
 # ---------------------------------------------------------------------------
 # 邻居表
 # ---------------------------------------------------------------------------
-class _MIB_IPNETROW(ctypes.Structure):
+class MibIpNetRow(ctypes.Structure):
     _fields_ = [
         ("dwIndex", ctypes.c_ulong),
         ("dwPhysAddrLen", ctypes.c_ulong),
@@ -883,13 +884,13 @@ def _neighbor_table_windows() -> dict[str, str]:
         return {}
     raw = buf.raw
     count = struct.unpack_from("<L", raw, 0)[0]
-    row_size = ctypes.sizeof(_MIB_IPNETROW)
+    row_size = ctypes.sizeof(MibIpNetRow)
     table: dict[str, str] = {}
     for i in range(count):
         off = 4 + i * row_size
         if off + row_size > len(raw):
             break
-        row = _MIB_IPNETROW.from_buffer_copy(raw[off:off + row_size])
+        row = MibIpNetRow.from_buffer_copy(raw[off:off + row_size])
         # 无效条目占绝大多数（实测 283 条里 270 条是空 MAC），先挡掉
         if row.dwType == _ROW_TYPE_INVALID or row.dwPhysAddrLen != 6:
             continue
@@ -1024,12 +1025,11 @@ def annotate(
 
     # 主机名反查并发跑：批量 ping 动辄几百上千目标，串行 PTR 会把识别阶段拖长。
     # 只对「在线且非本机」的 IP 查，且限制并发，避免打爆本地 DNS / 目标主机。
-    ips_to_resolve = [
-        (_get(i, "resolved_ip") or _get(i, "host") or "").strip()
-        for i in items
-        if _get(i, "alive")
-        and (_get(i, "resolved_ip") or _get(i, "host") or "").strip() not in locals_
-    ]
+    def _host_of(item) -> str:
+        return (_get(item, "resolved_ip") or _get(item, "host") or "").strip()
+
+    ips_to_resolve = [_host_of(i) for i in items if _get(i, "alive")]
+    ips_to_resolve = [h for h in ips_to_resolve if h and h not in locals_]
     hostname_map: dict[str, str] = {}
     nb_map: dict[str, str] = {}
     mdns_map: dict[str, str] = {}
@@ -1092,7 +1092,7 @@ def annotate(
             stats["hostname"] += 1
         if not hn and mdns_map.get(ip):
             # mDNS 次之：名字来自设备自我宣告，比 NetBIOS 组名可靠
-            hn = mdns_map[ip]
+            hn = mdns_map.get(ip, "")
             _set(item, "hostname", hn)
             stats["mdns"] += 1
         if nb_map.get(ip) and not hn:

@@ -31,7 +31,7 @@ import time
 from pathlib import Path
 
 try:
-    from app.i18n import T as _t          # v10.13：describe() 的界面文案随语言切换
+    from app.i18n import tr as _t          # v10.13：describe() 的界面文案随语言切换
 except Exception:                         # 兜底：i18n 不可用时原样返回中文
     def _t(s: str) -> str:
         return s
@@ -593,8 +593,9 @@ class FileSink:
         except OSError:
             return
         age_h = (time.time() - os.path.getmtime(active)) / 3600.0
-        if (arc["max_mb"] and size >= arc["max_mb"] * 1024 * 1024) or \
-                (arc["max_hours"] and age_h >= arc["max_hours"]):
+        too_big = bool(arc["max_mb"]) and size >= arc["max_mb"] * 1024 * 1024
+        too_old = bool(arc["max_hours"]) and age_h >= arc["max_hours"]
+        if too_big or too_old:
             self._archive(active, host)
 
     def add_events(self, events) -> int:

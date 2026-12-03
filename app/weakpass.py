@@ -36,7 +36,7 @@ import time
 import urllib.parse
 
 try:
-    from app.i18n import T as _t          # v10.13：summary() 的界面文案随语言切换
+    from app.i18n import tr as _t          # v10.13：summary() 的界面文案随语言切换
 except Exception:                         # 兜底：i18n 不可用时原样返回中文
     def _t(s: str) -> str:
         return s
@@ -1225,8 +1225,9 @@ def _web_success(cur: dict, base: dict) -> bool:
         return True
     if cur["ok"] and not base["ok"]:
         return True
-    if base["pw"] and cur["pw"] and base["len"] and \
-            abs(cur["len"] - base["len"]) > max(120, int(base["len"] * 0.4)):
+    pw_both = bool(base["pw"]) and bool(cur["pw"])
+    len_changed = bool(base["len"]) and abs(cur["len"] - base["len"]) > max(120, int(base["len"] * 0.4))
+    if pw_both and len_changed:
         # 页面大幅变化但仍留着口令框：多半是带了错误提示，保守判失败（可人工复核）
         return False
     return False

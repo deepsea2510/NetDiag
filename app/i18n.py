@@ -943,7 +943,7 @@ def preference() -> str:
     return _pref
 
 
-def SEP() -> str:
+def sep() -> str:
     """列表分隔符：中文用顿号「、」，英文用 ", "。
 
     IP、模块名、文件名这类数据本身不翻译，但把「A、B、C」直接拼进英文句子
@@ -975,20 +975,20 @@ def adapter_name(name: str) -> str:
     return f"{base} {num}".strip()
 
 
-def T(text: str) -> str:
+def tr(text: str) -> str:
     """单点翻译：字典未命中时返回原文。"""
     if _current == EN:
         return _EN.get(text, text)
     return text
 
 
-def F(template: str, *args) -> str:
+def trf(template: str, *args) -> str:
     """模板翻译 + 顺序填充 ``{}`` 占位符。
 
     与 ``T(tpl).format(*args)`` 的区别：这里逐个替换 ``{}``，不走
     ``str.format`` 的解析，用户输入的路径 / 横幅里带花括号时也不会抛异常。
     """
-    out = T(template)
+    out = tr(template)
     for a in args:
         i = out.find("{}")
         if i < 0:
@@ -1042,7 +1042,7 @@ ORIG_TIP_ROLE = Qt.UserRole + 78
 _STATUS_PREFIX = ("⚠ ", "✓ ", "! ")
 
 
-def PT(text: str) -> str:
+def trs(text: str) -> str:
     """句式翻译：带变量的动态说明，未命中任何规则时原样返回。
 
     先按整串查字典（固定短语），再逐条匹配句式；捕获组递归翻译，
@@ -1069,10 +1069,10 @@ def PT(text: str) -> str:
             i = out.find("{}")
             if i < 0:
                 break
-            out = out[:i] + PT(g or "") + out[i + 2:]
+            out = out[:i] + trs(g or "") + out[i + 2:]
         return head + out
     if "\n" in s:                      # 多行提示（服务名 · 状态 + 说明）
-        return head + "\n".join(PT(x) for x in s.split("\n"))
+        return head + "\n".join(trs(x) for x in s.split("\n"))
     return text
 
 
@@ -1185,14 +1185,14 @@ def retranslate_widget(root: QWidget) -> None:
                         # 用原文重新渲染，才能 EN→ZH→EN 反复往返。
                         orig = item.data(ORIG_ROLE)
                         if orig:
-                            item.setText(PT(orig))
+                            item.setText(trs(orig))
                         elif item.text() in mapping:
                             item.setText(mapping[item.text()])
                         tip = item.toolTip()
                         tip_orig = item.data(ORIG_TIP_ROLE)
                         if tip_orig:
                             item.setToolTip(tip_orig if _current != EN
-                                            else PT(tip_orig))
+                                            else trs(tip_orig))
                         elif tip in mapping:
                             item.setToolTip(mapping[tip])
             except Exception:

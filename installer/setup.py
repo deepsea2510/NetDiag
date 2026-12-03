@@ -27,7 +27,7 @@ from ctypes import wintypes as wt
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 import win32ui as ui  # noqa: E402
 import win_lang  # noqa: E402
-from win_lang import T as L  # noqa: E402
+from win_lang import tr as L  # noqa: E402
 
 APP_NAME = win_lang.app_name()
 VERSION = "10.15.2"
@@ -520,23 +520,23 @@ def run_gui(opts: dict) -> int:
 
 def browse_folder(owner: int, initial: str) -> str:
     """SHBrowseForFolder 选择目录。"""
-    BIF_RETURNONLYFSDIRS = 0x0001
-    BIF_NEWDIALOGSTYLE = 0x0040
-    BIF_EDITBOX = 0x0010
+    bif_returnonlyfsdirs = 0x0001
+    bif_newdialogstyle = 0x0040
+    bif_editbox = 0x0010
 
     class BROWSEINFOW(ctypes.Structure):
-        _fields_ = [("hwndOwner", wt.HWND), ("pidlRoot", ctypes.c_void_p),
-                    ("pszDisplayName", wt.LPWSTR), ("lpszTitle", wt.LPCWSTR),
-                    ("ulFlags", wt.UINT), ("lpfn", ctypes.c_void_p),
+        _fields_ = [("hwnd_owner", wt.HWND), ("pidl_root", ctypes.c_void_p),
+                    ("psz_display_name", wt.LPWSTR), ("lpsz_title", wt.LPCWSTR),
+                    ("ul_flags", wt.UINT), ("lpfn", ctypes.c_void_p),
                     ("lParam", wt.LPARAM), ("iImage", ctypes.c_int)]
 
     ui.ole32.CoInitialize(None)
     buf = ctypes.create_unicode_buffer(260)
     bi = BROWSEINFOW()
-    bi.hwndOwner = owner
-    bi.pszDisplayName = ctypes.cast(buf, wt.LPWSTR)
-    bi.lpszTitle = L("browse_title")
-    bi.ulFlags = BIF_RETURNONLYFSDIRS | BIF_NEWDIALOGSTYLE | BIF_EDITBOX
+    bi.hwnd_owner = owner
+    bi.psz_display_name = ctypes.cast(buf, wt.LPWSTR)
+    bi.lpsz_title = L("browse_title")
+    bi.ul_flags = bif_returnonlyfsdirs | bif_newdialogstyle | bif_editbox
     pidl = ui.shell32.SHBrowseForFolderW(ctypes.byref(bi))
     if not pidl:
         return ""

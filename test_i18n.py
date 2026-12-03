@@ -36,10 +36,10 @@ class TestI18n(unittest.TestCase):
 
     def test_t_forward_and_miss(self):
         i18n.set_language(i18n.EN)
-        self.assertEqual(i18n.T("开始 Ping"), "Start Ping")
-        self.assertEqual(i18n.T("不存在xyz"), "不存在xyz")
+        self.assertEqual(i18n.tr("开始 Ping"), "Start Ping")
+        self.assertEqual(i18n.tr("不存在xyz"), "不存在xyz")
         i18n.set_language(i18n.ZH)
-        self.assertEqual(i18n.T("开始 Ping"), "开始 Ping")
+        self.assertEqual(i18n.tr("开始 Ping"), "开始 Ping")
 
     def test_reversible_dict(self):
         self.assertEqual(len(i18n._EN), len(i18n._REV))
@@ -75,8 +75,8 @@ class TestI18n(unittest.TestCase):
         for key in missing:
             with self.subTest(key=key):
                 self.assertIn(key, i18n._EN)
-                self.assertNotEqual(i18n.T(key), key)
-                self.assertFalse(_has_cjk(i18n.T(key)), f"译文仍含中文: {i18n.T(key)}")
+                self.assertNotEqual(i18n.tr(key), key)
+                self.assertFalse(_has_cjk(i18n.tr(key)), f"译文仍含中文: {i18n.tr(key)}")
 
     def test_dynamic_templates_format(self):
         """动态模板在 EN 下可用 .format 组装，且不残留中文字面。"""
@@ -93,7 +93,7 @@ class TestI18n(unittest.TestCase):
         for key, args in cases:
             with self.subTest(key=key):
                 self.assertIn(key, i18n._EN)
-                out = i18n.T(key).format(*args)
+                out = i18n.tr(key).format(*args)
                 self.assertNotIn(key, out)
                 self.assertFalse(_has_cjk(out), out)
 
@@ -120,20 +120,20 @@ class TestI18n(unittest.TestCase):
         for key in keys:
             with self.subTest(key=key):
                 self.assertIn(key, i18n._EN)
-                self.assertFalse(_has_cjk(i18n.T(key)), i18n.T(key))
+                self.assertFalse(_has_cjk(i18n.tr(key)), i18n.tr(key))
 
     def test_f_fills_placeholders_in_order(self):
         i18n.set_language(i18n.EN)
-        out = i18n.F("正在扫描 {} 主机 × {} 端口 = {} 项{}...",
-                     2, 3, 6, i18n.F("，{} 个自定义端口协议", 1))
+        out = i18n.trf("正在扫描 {} 主机 × {} 端口 = {} 项{}...",
+                     2, 3, 6, i18n.trf("，{} 个自定义端口协议", 1))
         self.assertEqual(out, "Scanning 2 hosts × 3 ports = 6 probes, 1 custom port protocols…")
         i18n.set_language(i18n.ZH)
-        self.assertEqual(i18n.F("识别到 {} 个 IP", 6), "识别到 6 个 IP")
+        self.assertEqual(i18n.trf("识别到 {} 个 IP", 6), "识别到 6 个 IP")
 
     def test_f_tolerates_braces_in_values(self):
         """值里带花括号 / 反斜杠时不能抛异常（str.format 会）。"""
         i18n.set_language(i18n.EN)
-        out = i18n.F("无法写入 {}：\n{}", r"C:\a{b}\c", "boom")
+        out = i18n.trf("无法写入 {}：\n{}", r"C:\a{b}\c", "boom")
         self.assertIn("C:\\a{b}\\c", out)
 
     def test_template_placeholder_counts_match(self):
@@ -154,24 +154,24 @@ class TestI18n(unittest.TestCase):
         ]
         for key, args, want in cases:
             with self.subTest(key=key):
-                self.assertEqual(i18n.F(key, *args), want)
-        self.assertEqual(i18n.T("该主机未在线，无法作为目标"),
+                self.assertEqual(i18n.trf(key, *args), want)
+        self.assertEqual(i18n.tr("该主机未在线，无法作为目标"),
                          "Host is offline and cannot be used as a target")
 
     def test_separator_follows_language(self):
         """列表分隔符随语言：中文顿号、英文逗号加空格（IP 列表拼进句子时要用）。"""
         i18n.set_language(i18n.ZH)
-        self.assertEqual(i18n.SEP(), "、")
+        self.assertEqual(i18n.sep(), "、")
         i18n.set_language(i18n.EN)
-        self.assertEqual(i18n.SEP(), ", ")
-        self.assertEqual(i18n.SEP().join(["a", "b"]), "a, b")
+        self.assertEqual(i18n.sep(), ", ")
+        self.assertEqual(i18n.sep().join(["a", "b"]), "a, b")
 
     def test_dynamic_combo_items_translated(self):
         """回调里重建的下拉项要走 T()：切英文后点「识别本机网卡」不能退回中文。"""
         i18n.set_language(i18n.EN)
-        self.assertEqual(i18n.T("选择本机网段填入..."), "Pick local subnet…")
+        self.assertEqual(i18n.tr("选择本机网段填入..."), "Pick local subnet…")
         i18n.set_language(i18n.ZH)
-        self.assertEqual(i18n.T("选择本机网段填入..."), "选择本机网段填入...")
+        self.assertEqual(i18n.tr("选择本机网段填入..."), "选择本机网段填入...")
 
 
 class TestPatternTranslate(unittest.TestCase):
@@ -186,10 +186,10 @@ class TestPatternTranslate(unittest.TestCase):
 
     def test_fixed_phrases(self):
         i18n.set_language(i18n.EN)
-        self.assertEqual(i18n.PT("未授权"), "Unauthorized")
-        self.assertEqual(i18n.PT("未授权（可读集群信息）"),
+        self.assertEqual(i18n.trs("未授权"), "Unauthorized")
+        self.assertEqual(i18n.trs("未授权（可读集群信息）"),
                          "Unauthorized (cluster info readable)")
-        self.assertEqual(i18n.PT("需要 RSA/TLS 完整认证"),
+        self.assertEqual(i18n.trs("需要 RSA/TLS 完整认证"),
                          "Full RSA/TLS authentication required")
 
     def test_variable_sentences(self):
@@ -208,23 +208,23 @@ class TestPatternTranslate(unittest.TestCase):
         ]
         for src, want in cases:
             with self.subTest(src=src):
-                self.assertEqual(i18n.PT(src), want)
+                self.assertEqual(i18n.trs(src), want)
 
     def test_status_prefix_and_nesting(self):
         i18n.set_language(i18n.EN)
-        self.assertEqual(i18n.PT("⚠ HTTP 200，未发现登录表单"),
+        self.assertEqual(i18n.trs("⚠ HTTP 200，未发现登录表单"),
                          "⚠ HTTP 200: no login form found")
-        self.assertEqual(i18n.PT("表单 首页 · 已试 3 组"),
+        self.assertEqual(i18n.trs("表单 首页 · 已试 3 组"),
                          "Form home page · Tried 3 combos")
-        self.assertEqual(i18n.PT("HTTPS · skip\nHTTP 200，未发现登录表单"),
+        self.assertEqual(i18n.trs("HTTPS · skip\nHTTP 200，未发现登录表单"),
                          "HTTPS · skip\nHTTP 200: no login form found")
 
     def test_unknown_kept_and_zh_untouched(self):
         """没命中规则就原样返回；中文模式下不做任何替换（原文即中文）。"""
         i18n.set_language(i18n.EN)
-        self.assertEqual(i18n.PT("admin/Passw0rd!2024"), "admin/Passw0rd!2024")
+        self.assertEqual(i18n.trs("admin/Passw0rd!2024"), "admin/Passw0rd!2024")
         i18n.set_language(i18n.ZH)
-        self.assertEqual(i18n.PT("HTTP 200，未发现登录表单"), "HTTP 200，未发现登录表单")
+        self.assertEqual(i18n.trs("HTTP 200，未发现登录表单"), "HTTP 200，未发现登录表单")
 
     def test_result_phrases_have_no_cjk(self):
         """覆盖 weakpass 会产出的全部结论句式：EN 下不应残留汉字。"""
@@ -244,7 +244,7 @@ class TestPatternTranslate(unittest.TestCase):
         ]
         for s in samples:
             with self.subTest(s=s):
-                self.assertFalse(_has_cjk(i18n.PT(s)), i18n.PT(s))
+                self.assertFalse(_has_cjk(i18n.trs(s)), i18n.trs(s))
 
 
 def _has_cjk(text: str) -> bool:

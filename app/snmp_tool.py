@@ -18,6 +18,7 @@ import secrets
 import socket
 import time
 from dataclasses import dataclass
+from typing import Callable
 
 from app.snmp_crypto import (
     AUTH_HMAC_LEN,
@@ -990,16 +991,27 @@ def system_info(target: str, community: str = DEFAULT_COMMUNITY, version: str = 
             session.close()
 
 
+@dataclass(slots=True)
+class WalkOptions:
+    """walk() 的可选行为：系统信息开关、逐行回调、取消判定、v3 凭据。"""
+
+    with_system: bool = True
+    progress: Callable[[dict, int], None] | None = None
+    cancel: Callable[[], bool] | None = None
+    v3: V3Config | None = None
+
+
 def walk(target: str, oid: str = "1.3.6.1.2.1.1", community: str = DEFAULT_COMMUNITY,
          version: str = "2c", port: int = DEFAULT_PORT, max_rows: int = 2000,
-         timeout: float = 1.5, retries: int = 1, with_system: bool = True,
-         progress=None, cancel=None, v3: V3Config | None = None) -> dict:
+         timeout: float = 1.5, retries: int = 1,
+         options: WalkOptions | None = None) -> dict:
     """SNMP 遍历（snmpwalk）。
 
     progress(row: dict, count: int) 每取到一行回调一次；
     cancel() 返回 True 时尽快停止。
     返回 {"rows", "system", "elapsed_ms", "error", "cancelled", "engine"}。
     """
+    opts = options or WalkOptions()
     started = time.monotonic()
     base = oid.strip() or "1.3.6.1.2.1"
     rows: list[dict] = []
@@ -1011,15 +1023,15 @@ def walk(target: str, oid: str = "1.3.6.1.2.1.1", community: str = DEFAULT_COMMU
     use_bulk = version != "1"
     bulk_size = 20
 
-    if with_system:
-        info = system_info(target, community, version, port, timeout, retries, v3)
+    if opts.with_system:
+        info = system_info(target, community, version, port, timeout, retries, opts.v3)
 
     try:
-        session = _Session(target, port, community, version, timeout, retries, v3)
+        session = _Session(target, port, community, version, timeout, retries, opts.v3)
         current = base
         last_oid = ""
         while len(rows) < max_rows:
-            if cancel and cancel():
+            if opts.cancel and opts.cancel():
                 cancelled = True
                 break
             request_oids = [current]
@@ -1047,7 +1059,7 @@ def walk(target: str, oid: str = "1.3.6.1.2.1.1", community: str = DEFAULT_COMMU
                 if len(rows) >= max_rows:
                     stop = True
                     break
-                if cancel and cancel():
+                if opts.cancel and opts.cancel():
                     cancelled = True
                     stop = True
                     break
@@ -1074,8 +1086,8 @@ def walk(target: str, oid: str = "1.3.6.1.2.1.1", community: str = DEFAULT_COMMU
                 last_oid = vb["oid"]
                 current = vb["oid"]
                 progressed = True
-                if progress:
-                    progress(row, len(rows))
+                if opts.progress:
+                    opts.progress(row, len(rows))
             if stop or not progressed:
                 break
 
@@ -1098,11 +1110,11 @@ def walk(target: str, oid: str = "1.3.6.1.2.1.1", community: str = DEFAULT_COMMU
                     }
                     rows.append(row)
                     single_get = True
-                    if progress:
-                        progress(row, 1)
+                    if opts.progress:
+                        opts.progress(row, 1)
     except SnmpTimeout:
         error = _describe_timeout(target, port, version,
-                                  v3.username if v3 else "")
+                                  opts.v3.username if opts.v3 else "")
     except SnmpError as exc:
         error = str(exc)
     except Exception as exc:                        # 兜底，避免线程崩溃
@@ -1120,13 +1132,13 @@ def walk(target: str, oid: str = "1.3.6.1.2.1.1", community: str = DEFAULT_COMMU
         "base_oid": base,
         "mode": "get" if single_get else "walk",
     }
-    if v3:
+    if opts.v3:
         engine.update({
-            "username": v3.username,
-            "sec_level": v3.sec_level,
-            "auth_proto": v3.auth_proto,
-            "priv_proto": v3.priv_proto,
-            "context": v3.context_name,
+            "username": opts.v3.username,
+            "sec_level": opts.v3.sec_level,
+            "auth_proto": opts.v3.auth_proto,
+            "priv_proto": opts.v3.priv_proto,
+            "context": opts.v3.context_name,
         })
     return {
         "rows": rows,

@@ -39,7 +39,7 @@ def main():
     LOG.info("[OK] 首页 HTML 加载成功")
 
     # health
-    h = json.loads(urllib.request.urlopen(BASE + "/api/health", timeout=5).read())
+    h = json.loads(urllib.request.urlopen(f"{BASE}/api/health", timeout=5).read())
     assert h["status"] == "ok"
     LOG.info("[OK] /api/health: %s", h)
 

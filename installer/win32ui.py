@@ -82,11 +82,11 @@ SPI_GETNONCLIENTMETRICS = 0x0029
 
 class WNDCLASSEXW(ctypes.Structure):
     _fields_ = [
-        ("cbSize", wt.UINT), ("style", wt.UINT), ("lpfnWndProc", WNDPROC),
-        ("cbClsExtra", ctypes.c_int), ("cbWndExtra", ctypes.c_int),
-        ("hInstance", wt.HINSTANCE), ("hIcon", wt.HICON), ("hCursor", wt.HANDLE),
-        ("hbrBackground", wt.HBRUSH), ("lpszMenuName", wt.LPCWSTR),
-        ("lpszClassName", wt.LPCWSTR), ("hIconSm", wt.HICON),
+        ("cb_size", wt.UINT), ("style", wt.UINT), ("lpfn_wnd_proc", WNDPROC),
+        ("cb_cls_extra", ctypes.c_int), ("cb_wnd_extra", ctypes.c_int),
+        ("h_instance", wt.HINSTANCE), ("h_icon", wt.HICON), ("h_cursor", wt.HANDLE),
+        ("hbr_background", wt.HBRUSH), ("lpsz_menu_name", wt.LPCWSTR),
+        ("lpsz_class_name", wt.LPCWSTR), ("h_icon_sm", wt.HICON),
     ]
 
 
@@ -103,7 +103,7 @@ class LOGFONTW(ctypes.Structure):
 
 class NONCLIENTMETRICSW(ctypes.Structure):
     _fields_ = [
-        ("cbSize", wt.UINT), ("iBorderWidth", ctypes.c_int), ("iScrollWidth", ctypes.c_int),
+        ("cb_size", wt.UINT), ("iBorderWidth", ctypes.c_int), ("iScrollWidth", ctypes.c_int),
         ("iScrollHeight", ctypes.c_int), ("iCaptionWidth", ctypes.c_int),
         ("iCaptionHeight", ctypes.c_int), ("lfCaptionFont", LOGFONTW),
         ("iSmCaptionWidth", ctypes.c_int), ("iSmCaptionHeight", ctypes.c_int),
@@ -138,8 +138,8 @@ def dpi_aware() -> None:
 
 def ui_font() -> int:
     ncm = NONCLIENTMETRICSW()
-    ncm.cbSize = ctypes.sizeof(NONCLIENTMETRICSW)
-    if user32.SystemParametersInfoW(SPI_GETNONCLIENTMETRICS, ncm.cbSize, ctypes.byref(ncm), 0):
+    ncm.cb_size = ctypes.sizeof(NONCLIENTMETRICSW)
+    if user32.SystemParametersInfoW(SPI_GETNONCLIENTMETRICS, ncm.cb_size, ctypes.byref(ncm), 0):
         lf = ncm.lfMessageFont
         lf.lfHeight = lf.lfHeight  # 保持系统值
         return gdi32.CreateFontIndirectW(ctypes.byref(lf))
@@ -149,8 +149,8 @@ def ui_font() -> int:
 def bold_font(scale: float = 1.35) -> int:
     """基于系统消息字体的加粗放大字，用于标题。"""
     ncm = NONCLIENTMETRICSW()
-    ncm.cbSize = ctypes.sizeof(NONCLIENTMETRICSW)
-    if not user32.SystemParametersInfoW(SPI_GETNONCLIENTMETRICS, ncm.cbSize, ctypes.byref(ncm), 0):
+    ncm.cb_size = ctypes.sizeof(NONCLIENTMETRICSW)
+    if not user32.SystemParametersInfoW(SPI_GETNONCLIENTMETRICS, ncm.cb_size, ctypes.byref(ncm), 0):
         return gdi32.GetStockObject(17)
     lf = ncm.lfMessageFont
     lf.lfHeight = int(lf.lfHeight * scale)
@@ -224,14 +224,14 @@ class Form:
 
     def _register(self) -> None:
         wc = WNDCLASSEXW()
-        wc.cbSize = ctypes.sizeof(WNDCLASSEXW)
+        wc.cb_size = ctypes.sizeof(WNDCLASSEXW)
         wc.style = 0x0002 | 0x0001  # CS_HREDRAW | CS_VREDRAW
-        wc.lpfnWndProc = self._proc
-        wc.hInstance = self.hinst
-        wc.hCursor = user32.LoadCursorW(None, ctypes.cast(32512, wt.LPCWSTR))
-        wc.hbrBackground = ctypes.cast(16, wt.HBRUSH)  # COLOR_BTNFACE+1（对话框底色）
-        wc.lpszClassName = self.class_name
-        wc.hIcon = shell32.ExtractIconW(0, ctypes.c_wchar_p(_self_exe()), 0) or 0
+        wc.lpfn_wnd_proc = self._proc
+        wc.h_instance = self.hinst
+        wc.h_cursor = user32.LoadCursorW(None, ctypes.cast(32512, wt.LPCWSTR))
+        wc.hbr_background = ctypes.cast(16, wt.HBRUSH)  # COLOR_BTNFACE+1（对话框底色）
+        wc.lpsz_class_name = self.class_name
+        wc.h_icon = shell32.ExtractIconW(0, ctypes.c_wchar_p(_self_exe()), 0) or 0
         if not user32.RegisterClassExW(ctypes.byref(wc)):
             err = ctypes.get_last_error()
             if err not in (0, 1410):  # 1410 = 类已注册

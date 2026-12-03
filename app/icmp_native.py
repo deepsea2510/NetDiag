@@ -70,20 +70,20 @@ class EchoReply:
 
 if IS_WINDOWS:
 
-    class _IP_OPTION_INFORMATION(ctypes.Structure):
+    class IpOptionInformation(ctypes.Structure):
         _fields_ = [
             ("Ttl", U8), ("Tos", U8), ("Flags", U8), ("OptionsSize", U8),
             ("OptionsData", ctypes.POINTER(U8)),
         ]
 
-    class _ICMP_ECHO_REPLY(ctypes.Structure):
+    class IcmpEchoReply(ctypes.Structure):
         _fields_ = [
             ("Address", U32), ("Status", U32), ("RoundTripTime", U32),
             ("DataSize", U16), ("Reserved", U16), ("Data", ctypes.c_void_p),
-            ("Options", _IP_OPTION_INFORMATION),
+            ("Options", IpOptionInformation),
         ]
 
-    _REPLY_SIZE = ctypes.sizeof(_ICMP_ECHO_REPLY) + 32 + 8
+    _REPLY_SIZE = ctypes.sizeof(IcmpEchoReply) + 32 + 8
     _local = threading.local()
     _dll = None
     _dll_error = ""
@@ -100,7 +100,7 @@ if IS_WINDOWS:
             dll.IcmpSendEcho.restype = U32
             dll.IcmpSendEcho.argtypes = [
                 ctypes.c_void_p, U32, ctypes.c_void_p, U16,
-                ctypes.POINTER(_IP_OPTION_INFORMATION), ctypes.c_void_p, U32, U32,
+                ctypes.POINTER(IpOptionInformation), ctypes.c_void_p, U32, U32,
             ]
             dll.IcmpCloseHandle.restype = ctypes.c_int
             dll.IcmpCloseHandle.argtypes = [ctypes.c_void_p]
@@ -152,7 +152,7 @@ if IS_WINDOWS:
             # 无回复：缓冲区里没有有效回复结构，用 GetLastError 的状态码
             return EchoReply(False, status=ctypes.get_last_error() or IP_REQ_TIMED_OUT,
                              address=ip)
-        reply = _ICMP_ECHO_REPLY.from_buffer(buf)
+        reply = IcmpEchoReply.from_buffer(buf)
         if reply.Status != IP_SUCCESS:
             return EchoReply(False, status=int(reply.Status), address=ip)
         # Options.Ttl 是回复包到达时的剩余值；个别系统填 0，按「未知」处理

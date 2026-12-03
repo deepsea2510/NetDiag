@@ -202,7 +202,7 @@ def is_windows() -> bool:
 def check_powershell() -> tuple[bool, str]:
     """检查 PowerShell 是否可用，返回 (是否可用, 说明)。"""
     try:
-        from app.i18n import T as _t
+        from app.i18n import tr as _t
     except Exception:
         def _t(s: str) -> str:
             return s

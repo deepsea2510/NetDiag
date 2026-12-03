@@ -28,7 +28,7 @@ import winreg
 
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 import win32ui as ui  # noqa: E402
-from win_lang import T as L  # noqa: E402
+from win_lang import tr as L  # noqa: E402
 
 APP_NAME = L("app")
 EXE_NAME = "NetDiag.exe"
@@ -438,9 +438,9 @@ def _too_broad(path: str) -> bool:
     low = p.lower()
     env = os.environ
     drive = env.get("SystemDrive", "C:")
-    candidates = [env.get(k, "") for k in
-                  ("SystemRoot", "ProgramFiles", "ProgramFiles(x86)", "ProgramData",
-                   "USERPROFILE", "LOCALAPPDATA", "APPDATA")]
+    env_keys = ("SystemRoot", "ProgramFiles", "ProgramFiles(x86)", "ProgramData",
+                "USERPROFILE", "LOCALAPPDATA", "APPDATA")
+    candidates = [env.get(k, "") for k in env_keys]
     candidates += [os.path.join(drive, "\\"), os.path.join(drive, "\\Users")]
     for c in candidates:
         if c and low == os.path.abspath(c).rstrip("\\/").lower():
@@ -538,13 +538,11 @@ def main() -> int:
         log(f"桌面/开始菜单目录解析失败 desk={desk_dir!r} start={start_dir!r}，跳过快捷方式清理")
     desk_lnks, groups = set(), set()
     if desk_dir:
-        desk_lnks = {os.path.abspath(p) for p in
-                     (_safe_shortcut(rec_desk, desk_dir, ".lnk"),
-                      os.path.join(desk_dir, LNK_NAME)) if p}
+        desk_cand = (_safe_shortcut(rec_desk, desk_dir, ".lnk"), os.path.join(desk_dir, LNK_NAME))
+        desk_lnks = {os.path.abspath(p) for p in desk_cand if p}
     if start_dir:
-        groups = {os.path.abspath(p) for p in
-                  (_safe_shortcut(rec_start, start_dir),
-                   os.path.join(start_dir, "NetDiag")) if p}
+        start_cand = (_safe_shortcut(rec_start, start_dir), os.path.join(start_dir, "NetDiag"))
+        groups = {os.path.abspath(p) for p in start_cand if p}
     for p in desk_lnks:
         remove_file(p)
     for p in groups:
