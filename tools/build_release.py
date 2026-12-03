@@ -122,6 +122,16 @@ def main() -> int:
     if not os.path.isfile(exe):
         log(f"缺少 {exe}，先打成 onedir 再打安装包")
         return 1
+    # 复用上一版 onedir 会把旧程序打进新安装包，而文件名和体积几乎不变，很难发现。
+    # 主程序比源码旧时直接拦下，提示重建。
+    newest_src = max(os.path.getmtime(os.path.join(ROOT, "app", "report.py")),
+                     os.path.getmtime(os.path.join(ROOT, "main_qt.py")))
+    if os.path.getmtime(exe) < newest_src:
+        fmt = "%Y-%m-%d %H:%M"
+        log(f"{exe} 早于源码（{time.strftime(fmt, time.localtime(os.path.getmtime(exe)))}"
+            f" < {time.strftime(fmt, time.localtime(newest_src))}），"
+            "请先执行 python -m PyInstaller NetDiagQt.spec --noconfirm 重建 onedir")
+        return 1
     try:
         uninst = build_uninstaller()
     except RuntimeError as exc:
