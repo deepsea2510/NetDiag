@@ -42,9 +42,9 @@ LANG_NAMES = {
 # 键 = 界面中文原文（与源码字面量一致），值 = English。
 _EN: dict[str, str] = {
     # 主窗口
-    "NetDiag v10.15.2 网络诊断工具": "NetDiag v10.15.2 Network Diagnostics",
-    "NetDiag v10.15.2 · 本地运行，诊断数据不上传 · 端口/弱口令/指纹 + WMI + Syslog 收集预警":
-        "NetDiag v10.15.2 · Runs locally, diagnostics never leave this machine · "
+    "NetDiag v10.15.3 网络诊断工具": "NetDiag v10.15.3 Network Diagnostics",
+    "NetDiag v10.15.3 · 本地运行，诊断数据不上传 · 端口/弱口令/指纹 + WMI + Syslog 收集预警":
+        "NetDiag v10.15.3 · Runs locally, diagnostics never leave this machine · "
         "Port/weak-cred/fingerprint + WMI + Syslog collection & alerting",
     # 标签页
     "📡  Ping 诊断": "📡  Ping",

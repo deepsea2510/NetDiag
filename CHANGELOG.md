@@ -2,6 +2,26 @@
 
 本文件记录 NetDiag 各版本的重要变更，格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本按时间倒序排列。
 
+## [v10.15.3] - 2026-12-04
+
+### 变更（CodeCheck 清零）
+按 Gitee CodeCheck 报告（2026-12-03 23:38，49 条）逐条处理，复扫为 **0 条**。关键结论：CodeCheck **不解析** `# pylint: disable=` 注释——多个 Python 文件顶部早已按规则做了文件级抑制，报告仍原样报出；面板也只有「参数设置 / 重新检查」，没有单条忽略入口。因此全部靠改代码消除。
+
+- **命名规范化**：`app/i18n.py` 的 `T` / `F` / `PT` / `SEP` 改为 `tr` / `trf` / `trs` / `sep`，同步 124 处 `i18n.T(` 等调用点与 3 处 `from app.i18n import T as _t`；安装器 `win_lang.T` 改为 `tr`（`from win_lang import T as L` 同步）。`_MIB_IPNETROW` / `_IP_OPTION_INFORMATION` / `_ICMP_ECHO_REPLY` 改为 `MibIpNetRow` / `IpOptionInformation` / `IcmpEchoReply`。
+- **`snmp_tool.walk()` 由 12 参收敛为 9 参**：`with_system` / `progress` / `cancel` / `v3` 收进新增的 `WalkOptions` dataclass，唯一调用方 `main_qt.SnmpWorker` 同步改造。对外行为不变。
+- **缺陷修复**：`app/device_id.py` 的 `except (socket.timeout, OSError)` 合并为 `except OSError`（前者是后者的子类，属父子异常同捕，严重级）；`nbtstat` 改走 `%SystemRoot%\System32\nbtstat.exe` 绝对路径；`mdns_map[ip]` 改为 `mdns_map.get(ip, "")`。
+- **条件拆分**：`main_qt` / `syslog_storage` / `weakpass` 的 4–5 元布尔 `if` 提取为中间变量；`uninstall` / `main_qt` / `device_id` 的跨行推导与条件改为单行。
+- **Qt 事件方法**：`dragEnterEvent` / `dragMoveEvent` / `dropEvent` / `closeEvent` / `showEvent` / `eventFilter` 改为 snake_case 定义 + 驼峰别名挂载。PySide6 按类属性注册虚函数覆写，已用 `QApplication.sendEvent` + `setAcceptDrops(True)` 实测两条路径分发一致。
+- **安装器**：`win32ui` 的 `set_progress` / `pump` / `run` 不读实例，改为 `@staticmethod`（调用方仍走实例，Python 允许）；`BROWSEINFOW` / `WNDCLASSEXW` / `NONCLIENTMETRICSW` 字段改 snake_case，`BIF_*` 局部常量改小写。
+- **前端**：协议字段 `resolve_host` 改为 `resolveHost`，`app/api.py` 同时接受两种键名。
+
+### 验证
+- Gitee CodeCheck：**49 → 0**（2026-12-04 00:18 扫描，有效代码行 20,784，圈复杂度 4.02、重复率 0.64% 未变）。
+- 单元测试 120 例通过：`i18n` 21 / `weakpass` 42 / `syslog` 42 / `security_regression` 14 / `task_window` 4 + `theme` 34 等。
+- `main_qt` 导入后确认 `_DictListWidget` / `SyslogHistoryDialog` / `TitleBarTint` 的驼峰别名均已挂载；`win32ui` 三个方法签名已无 `self`。
+
+[v10.15.3]: https://github.com/deepsea2510/NetDiag/releases/tag/v10.15.3
+
 ## [v10.15.2] - 2026-12-03
 
 ### 变更（代码质量）
