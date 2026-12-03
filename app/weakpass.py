@@ -835,6 +835,8 @@ def check_ssh(host, port, creds, timeout, deadline) -> WeakResult:
             break
         tried += 1
         client = paramiko.SSHClient()
+        # 弱口令扫描需批量探测未知内网主机，无法预置 known_hosts；
+        # AutoAddPolicy 仅用于本工具的探测连接，不写入用户 known_hosts，属有意设计（非缺陷）
         client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
         try:
             client.connect(host, port=port, username=user, password=pwd,
@@ -921,9 +923,13 @@ def check_telnet(host, port, creds, timeout, deadline) -> WeakResult:
             resets += 1
             last_note = note
     if resets and resets >= tried:
-        res.status, res.detail, res.tried = "safe", f"已试 {tried} 组（连接被重置）", tried
+        # 连接被整跳重置（多见于设备防火墙 / fail2ban）：带上最后一次原因便于定位
+        suffix = f"：{last_note}" if last_note else ""
+        res.status, res.detail, res.tried = "safe", f"已试 {tried} 组（连接被重置{suffix}）", tried
         return res
     res.status, res.detail, res.tried = _classify(tried, len(creds))
+    if resets and last_note:
+        res.detail = f"{res.detail}（{tried - resets} 组被拒，{resets} 组连接重置：{last_note}）"
     return res
 
 

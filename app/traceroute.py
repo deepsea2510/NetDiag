@@ -19,7 +19,6 @@ PROBES = 3  # tracert / traceroute 默认每跳发送 3 个探测包
 
 _TIME_RE = re.compile(r"(<?\d+(?:\.\d+)?)\s*(?:毫秒|ms)", re.I)
 _IP_RE = re.compile(r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.])")
-_TIMEOUT_RE = re.compile(r"请求超时|Request timed out|timed out", re.I)
 _HOP_RE = re.compile(r"^\s*(\d{1,3})\s+(.+?)\s*$")
 
 
@@ -71,7 +70,7 @@ def parse_hop_line(line: str) -> HopResult | None:
         if hm:
             host = hm.group(1)
 
-    timed_out = bool(_TIMEOUT_RE.search(rest)) or (not rtts and not ip and "*" in rest)
+    # 有响应即 ok；整跳无响应才判 timeout，丢包率由 loss 表达
     status = "ok" if rtts else "timeout"
     loss = round((PROBES - len(rtts)) / PROBES * 100) if rtts else 100
     return HopResult(
