@@ -3,7 +3,7 @@
 不依赖 tkinter / PySide6：tkinter 在目标 Python 里没装，PySide6 会让安装包多出 60MB。
 """
 from __future__ import annotations
-# pylint: disable=all
+# pylint: disable=broad-exception-caught,consider-using-with,invalid-name,too-many-arguments,useless-option-value
 import logging
 LOG = logging.getLogger(__name__)
 
@@ -314,8 +314,10 @@ class Form:
     def checked(self, cid: int) -> bool:
         return user32.SendMessageW(user32.GetDlgItem(self.hwnd, cid), 0x00F0, 0, 0) == 1  # BM_GETCHECK
 
-    @staticmethod
-    def set_progress(self, hwnd: int, value: int, maximum: int = 100) -> None:
+    # 这三个方法都以实例方法调用（内部统一用 user32 而不读 self），
+    # 不能加 @staticmethod：加了之后 f.run() 会因缺少 self 参数直接 TypeError，
+    # f.set_progress(hwnd, ...) 的参数也会整体错位。
+    def set_progress(self, hwnd: int, value: int, maximum: int = 100) -> None:  # pylint: disable=no-self-use
         user32.SendMessageW(hwnd, PBM_SETRANGE32, 0, maximum)
         user32.SendMessageW(hwnd, PBM_SETPOS, value, 0)
 
@@ -330,22 +332,20 @@ class Form:
         return user32.MessageBoxW(self.hwnd, text, caption, flags | MB_SETFOREGROUND)
 
     # ---- 消息泵
-    @staticmethod
-    def pump(self, milliseconds: int = 0) -> None:
+    def pump(self, milliseconds: int = 0) -> None:  # pylint: disable=no-self-use
         msg = wt.MSG()
         end = _tick() + milliseconds
         while True:
             while user32.PeekMessageW(ctypes.byref(msg), None, 0, 0, 1):  # PM_REMOVE
                 if msg.message == 0x0012:  # WM_QUIT
-                    raise SystemExit(0)
+                    raise SystemExit(0)  # pylint: disable=consider-using-sys-exit
                 user32.TranslateMessage(ctypes.byref(msg))
                 user32.DispatchMessageW(ctypes.byref(msg))
             if milliseconds <= 0 or _tick() >= end:
                 return
             ctypes.windll.kernel32.Sleep(10)
 
-    @staticmethod
-    def run(self) -> int:
+    def run(self) -> int:  # pylint: disable=no-self-use
         msg = wt.MSG()
         while user32.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
             user32.TranslateMessage(ctypes.byref(msg))

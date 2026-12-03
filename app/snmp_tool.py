@@ -10,13 +10,14 @@ v3 支持 USM：noAuthNoPriv / authNoPriv / authPriv，
 支持超时重试、自定义端口、逐行回调与随时取消。
 """
 from __future__ import annotations
-# pylint: disable=all
+import contextlib
+# pylint: disable=broad-exception-caught,too-many-arguments,too-many-branches
 
 import hmac
 import secrets
 import socket
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 from app.snmp_crypto import (
     AUTH_HMAC_LEN,
@@ -544,10 +545,8 @@ class _Session:
         self._discovered = False
 
     def close(self):
-        try:
+        with contextlib.suppress(OSError):
             self.sock.close()
-        except OSError:
-            pass
 
     # ------------------------------------------------------------ v1 / v2c
     def _build(self, pdu_tag: int, oids: list[str], request_id: int,
@@ -559,7 +558,7 @@ class _Session:
     @staticmethod
     def _encode_pdu(pdu_tag: int, oids: list[str], request_id: int,
                     non_repeaters: int = 0, max_repetitions: int = 0) -> bytes:
-        varbinds = b"".join(_tlv(T_SEQUENCE, _enc_oid(o) + _enc_null()) for o in oids)
+        varbinds = b"".join(_tlv(T_SEQUENCE, _enc_oid(oid) + _enc_null()) for oid in oids)
         varbind_list = _tlv(T_SEQUENCE, varbinds)
         if pdu_tag == PDU_GETBULK:
             body = (_enc_int(request_id) + _enc_int(non_repeaters)
@@ -1082,7 +1081,7 @@ def walk(target: str, oid: str = "1.3.6.1.2.1.1", community: str = DEFAULT_COMMU
 
         # 起始 OID 本身就是实例（sysUpTime.0 / ifDescr.1）时，遍历取不到任何行，改用 GET 读单值
         if not rows and not error and not cancelled:
-            try:
+            with contextlib.suppress(SnmpError):
                 msg = session.request(PDU_GET, [base])
                 for vb in msg["varbinds"]:
                     if vb["tag"] in (T_NO_SUCH_OBJECT, T_NO_SUCH_INSTANCE, T_END_OF_MIB_VIEW):
@@ -1101,8 +1100,6 @@ def walk(target: str, oid: str = "1.3.6.1.2.1.1", community: str = DEFAULT_COMMU
                     single_get = True
                     if progress:
                         progress(row, 1)
-            except SnmpError:
-                pass
     except SnmpTimeout:
         error = _describe_timeout(target, port, version,
                                   v3.username if v3 else "")

@@ -14,7 +14,7 @@
   即中文原文，避免引入额外 key 漂移。
 """
 from __future__ import annotations
-# pylint: disable=all
+# pylint: disable=broad-exception-caught,invalid-name,line-too-long,too-many-branches
 import logging
 LOG = logging.getLogger(__name__)
 
@@ -42,9 +42,9 @@ LANG_NAMES = {
 # 键 = 界面中文原文（与源码字面量一致），值 = English。
 _EN: dict[str, str] = {
     # 主窗口
-    "NetDiag v10.15.0 网络诊断工具": "NetDiag v10.15.0 Network Diagnostics",
-    "NetDiag v10.15.0 · 本地运行，诊断数据不上传 · 端口/弱口令/指纹 + WMI + Syslog 收集预警":
-        "NetDiag v10.15.0 · Runs locally, diagnostics never leave this machine · "
+    "NetDiag v10.15.1 网络诊断工具": "NetDiag v10.15.1 Network Diagnostics",
+    "NetDiag v10.15.1 · 本地运行，诊断数据不上传 · 端口/弱口令/指纹 + WMI + Syslog 收集预警":
+        "NetDiag v10.15.1 · Runs locally, diagnostics never leave this machine · "
         "Port/weak-cred/fingerprint + WMI + Syslog collection & alerting",
     # 标签页
     "📡  Ping 诊断": "📡  Ping",
@@ -888,7 +888,7 @@ def system_language() -> str:
             LOG.debug("exception ignored", exc_info=True)
     try:
         name = QLocale.system().name() or "en_US"
-    except Exception:
+    except Exception:  # pylint: disable=broad-except
         name = "en_US"
     return ZH if name.lower().startswith("zh") else EN
 
@@ -1199,7 +1199,7 @@ def fit_table_columns(root: QWidget) -> None:
         return
     try:
         tables = root.findChildren(QTableWidget)
-    except Exception:
+    except Exception:  # pylint: disable=broad-except
         LOG.debug("findChildren failed", exc_info=True)
         return
     for t in tables:

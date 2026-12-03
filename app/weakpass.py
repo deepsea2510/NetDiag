@@ -17,7 +17,8 @@ Docker API 2375 / VNC 5900 / SMB 445 / SNMP 161
 （`load_dict_file` / `build_creds`）。两者可以「联合引用」，也可以只用外挂文件。
 """
 from __future__ import annotations
-# pylint: disable=all
+import contextlib
+# pylint: disable=broad-exception-caught,too-many-arguments,too-many-branches
 
 import base64
 import hashlib
@@ -747,10 +748,8 @@ class _Conn:
         return data
 
     def close(self) -> None:
-        try:
+        with contextlib.suppress(OSError):
             self.sock.close()
-        except OSError:
-            pass
 
 
 def _classify(tried: int, total: int) -> tuple[str, str, int]:
@@ -850,10 +849,8 @@ def check_ssh(host, port, creds, timeout, deadline) -> WeakResult:
             res.status, res.detail, res.tried = "error", _short(str(exc)), tried - 1
             return res
         finally:
-            try:
+            with contextlib.suppress(Exception):
                 client.close()
-            except Exception:  # noqa: BLE001
-                pass
     res.status, res.detail, res.tried = _classify(tried, len(creds))
     return res
 
@@ -1883,14 +1880,12 @@ def _net_use(host: str, user: str, pwd: str, timeout: float) -> tuple[str, str]:
 
 
 def _net_use_delete(host: str) -> None:
-    try:
+    with contextlib.suppress(OSError, subprocess.SubprocessError):
         subprocess.run([os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "net.exe"),
                         "use", f"\\\\{host}\\ipc$", "/delete", "/y"],
                        capture_output=True, timeout=8,
                        stdin=subprocess.DEVNULL,
                        creationflags=0x08000000 if IS_WINDOWS else 0)
-    except (OSError, subprocess.SubprocessError):
-        pass
 
 
 # ---------------------------------------------------------------- RDP

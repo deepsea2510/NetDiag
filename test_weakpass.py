@@ -5,7 +5,8 @@
 MySQL / PostgreSQL / MongoDB 按各自握手协议手工应答，只为验证客户端的字节布局与判定。
 """
 from __future__ import annotations
-# pylint: disable=all
+import contextlib
+# pylint: disable=broad-exception-caught,protected-access
 
 import base64
 import logging
@@ -15,12 +16,10 @@ import hashlib
 import hmac
 import os
 import shutil
-import socket
 import socketserver
 import struct
 import tempfile
 import threading
-import time
 import urllib.parse
 
 from app import weakpass as W
@@ -405,12 +404,11 @@ class _SshServerMixin:
                 transport = paramiko.Transport(self.request)
                 transport.add_server_key(host_key)
                 try:
-                    transport.start_server(server=_Impl())
-                    chan = transport.accept(3)
-                    if chan:
-                        chan.close()
-                except Exception:  # noqa: BLE001
-                    pass
+                    with contextlib.suppress(Exception):  # noqa: BLE001
+                        transport.start_server(server=_Impl())
+                        chan = transport.accept(3)
+                        if chan:
+                            chan.close()
                 finally:
                     transport.close()
         return _Handler

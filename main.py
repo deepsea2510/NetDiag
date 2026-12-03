@@ -4,12 +4,11 @@
 支持 --cli 参数以纯终端模式运行服务（方便调试/浏览器访问）。
 """
 from __future__ import annotations
-# pylint: disable=all
+# pylint: disable=broad-exception-caught
 
 import sys
 import logging
 import atexit
-import io
 LOG = logging.getLogger(__name__)
 import socket
 import threading

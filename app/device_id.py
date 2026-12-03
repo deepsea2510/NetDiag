@@ -15,7 +15,8 @@
 - TTL：原生 ICMP 回包里直接带，零额外开销。
 """
 from __future__ import annotations
-# pylint: disable=all
+import contextlib
+# pylint: disable=broad-exception-caught,invalid-name,too-many-arguments,too-many-branches
 
 import concurrent.futures as cf
 import csv
@@ -77,10 +78,8 @@ def cancel_downloads() -> None:
     _http_cancel.set()
     with _http_lock:
         for resp in list(_http_responses):
-            try:
+            with contextlib.suppress(Exception):
                 resp.close()
-            except Exception:                # noqa: BLE001
-                pass
 
 # 精选短名：IEEE 官方名多是「VMware, Inc.」这类长写法，这一层只做显示优化，
 # 命中即用，未命中才回落到全量库。
@@ -173,13 +172,11 @@ def _meta_file() -> str:
 
 def _snapshot_file() -> str:
     """随包快照；源码运行与 PyInstaller 两种布局都试一遍。"""
-    try:
+    with contextlib.suppress(Exception):
         from app.paths import app_root
         candidate = Path(app_root()) / "assets" / OUI_ASSET
         if candidate.is_file():
             return str(candidate)
-    except Exception:                            # noqa: BLE001
-        pass
     candidate = Path(__file__).resolve().parent.parent / "assets" / OUI_ASSET
     return str(candidate) if candidate.is_file() else ""
 
@@ -472,10 +469,8 @@ def fetch_ieee_db(timeout: float = 30.0,
         if _http_cancel.is_set():
             raise DownloadCancelled()
         if callable(progress):
-            try:
+            with contextlib.suppress(Exception):
                 progress(index, total, registry)
-            except Exception:                    # noqa: BLE001
-                pass
         try:
             part = _parse_ieee_csv(_http_get(url, timeout))
         except DownloadCancelled:
@@ -801,10 +796,8 @@ def mdns_hostnames(timeout: float = 1.5, refresh: bool = False) -> dict[str, str
             if rtype == rt.SRV:
                 target_by_instance[name] = _mdns_target(rd)
             elif rtype == rt.A:
-                try:
+                with contextlib.suppress(Exception):
                     ip_by_host[name] = rd.address
-                except Exception:                 # noqa: BLE001
-                    pass
         # A 记录本身就是「主机名 → IP」，不必依赖 SRV 配对
         # （SRV 里内嵌的域名用报文压缩指针，脱离原报文无法单独解析）
         for host, ip in ip_by_host.items():
@@ -814,10 +807,8 @@ def mdns_hostnames(timeout: float = 1.5, refresh: bool = False) -> dict[str, str
         found = found or {}
     finally:
         if sock is not None:
-            try:
+            with contextlib.suppress(OSError):
                 sock.close()
-            except OSError:
-                pass
 
     with _MDNS_LOCK:
         _MDNS_AT = time.time()
@@ -981,11 +972,9 @@ def same_subnet(ip: str, nets: Iterable) -> bool:
 def local_addresses() -> set[str]:
     """本机各网卡地址，用于把「本机自身」排除在系统推断之外。"""
     found: set[str] = set()
-    try:
+    with contextlib.suppress(OSError):
         for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
             found.add(info[4][0])
-    except OSError:
-        pass
     found.update({"127.0.0.1"})
     return found
 

@@ -1,4 +1,4 @@
-# NetDiag 网络诊断工具 v10.15.0
+# NetDiag 网络诊断工具 v10.15.1
 
 本地运行的网络诊断桌面工具（PySide6 原生 GUI）：原生 ICMP 批量 Ping、端口扫描、协议指纹识别、弱口令/未授权访问自查（默认关闭）、路由跟踪、DNS、SNMP v1-v3、WMI 只读查询、Syslog 服务。界面支持**中英双语**，跟随系统语言自动适配，也可在菜单手动切换。
 
@@ -87,7 +87,8 @@
 - `v10.13.5`：**安装 / 卸载链路安全审核与修复**。审计发现 6 处问题，其中两处为「外部可控路径 → 越权删除」：① 卸载器把注册表 `StartMenuShortcutPath` / `DesktopShortcutPath` 直接交给 `rmtree`，而 `HKCU\Software\NetDiag` 普通用户即可写 —— 把值改成文档目录，用户点「卸载」就会被递归删除；现加 `_safe_shortcut()` 白名单（必须落在桌面 / 开始菜单目录内、`.lnk` 后缀、且不能等于父目录本身）。② 卸载目标本身无保护，若攻击者在公共目录放一对同名 `NetDiag.exe` + `uninstall.exe` 并改注册表，卸载会 rmtree 整个公共目录；现加 `_too_broad()` 拒绝盘符根与系统目录。另外修：写 HKLM 失败时误删旧版卸载入口（先探测键是否已存在）、提权参数注入（路径含 `"` 可伪造 `/DESKTOP=`）、装进非空外来目录导致卸载连带删除（现二次确认）、注册表清理误伤另一份安装（改为按 `InstallPath` 匹配）。同时把打包与安装的文件复制改为 robocopy 多线程 + 安装时先解到同盘临时目录再并发复制：233 个文件从「复制十几分钟」降到秒级（打包 18 分钟 → 54 秒，安装卸载闭环 0.8 秒）。新增门禁 `_probe/test_installer_security.py`（30 条断言）与 `_probe/check_installer_i18n.py`（57 条文案）。完整说明见 [`docs/CHANGELOG-v10.13.5.md`](docs/CHANGELOG-v10.13.5.md)
 - `v10.14.0`：**Ping 结果增加「厂商」「系统」两列（设备识别）+ 厂商库全量化**。新增 `app/device_id.py`：一次 `GetIpNetTable` 拉全表（283 条约 4 ms，过滤 `dwType != 3`、全零、广播/组播后约 14 条有效），同网段取不到的再用 `SendARP` 补一次并设硬超时；厂商匹配用 IEEE 五张注册表的全量快照（MA-L / MA-M / MA-S / IAB / CID 共 59,368 条前缀，随包 `assets/oui-ieee.json.gz` 仅 0.64 MB），**按 9 → 7 → 6 位十六进制做最长前缀匹配**——只查前 3 字节会把 1.8 万条子区块（如 `70:b3:d5:*`）误判成「IEEE Registration Authority」；未收录的直接显示 MAC 供自行核对，也支持外挂 `oui.json` 覆盖。Ping 页右侧「厂商库」按钮显示当前条数与来源，点击可从 IEEE 联网更新到最新（`app/device_id.update_oui()`，写入 `%APPDATA%\NetDiag\oui\` 后立即生效，慢链路按文件显示进度、可中止，失败仍用原库）。`icmp_native.EchoReply` 透出回包 TTL，按剩余 TTL 粗推系统家族（Windows / Linux-Unix / 网络设备 / 本机），tooltip 标「推断经过约 N 跳；仅供参考」。识别在 Ping 完成后的**独立阶段**执行（独立线程、可取消），不进 `ping_once` 热路径；表格 7 → 9 列，厂商名过长时列内显示压缩短名、tooltip 给完整名，导出沿用通用表头读取（导出完整名），Qt 与 Web 两套界面同步。附 `tools/build_oui_db.py` 可重新生成快照。完整说明见 [`docs/CHANGELOG-device-identify-phase1.md`](docs/CHANGELOG-device-identify-phase1.md)
 - `v10.15.0`：**Ping 结果增加「主机名」列（三条通道逐级补齐）**。PTR 默认随「识别厂商 / 系统」执行（先读 hosts 文件，再走系统解析器，最后 dnspython 兜底，只问本机 DNS 不发包）；「内网探测主机名」勾选后追加 mDNS 服务浏览（向 224.0.0.251 组播一次，按「服务类型 → 实例 → A 记录」建立整段 IP → 主机名映射，命中 NAS / 打印机 / 苹果设备）与 NetBIOS 组名兜底，优先级 PTR → mDNS → NetBIOS；未命中如实留空，悬停标注来源。同时修复两个实测缺陷：Windows 系统解析器对无 PTR 地址会重试到约 5 秒（改为 1.2s 硬超时 + hosts 优先 + 并发 32，识别阶段不再被拖成分钟级）；mDNS 应答带 cache-flush 位（class=0x8001）会被 dnspython 解析成裸字节、SRV 内嵌域名带压缩指针无法脱离报文解析（改为按 IN 类重解析并用 A 记录直接配对）。mDNS 与 PTR 并行，5 目标实测识别耗时 3.5s → 2.3s。完整说明见 [`docs/CHANGELOG-hostname-v10.15.0.md`](docs/CHANGELOG-hostname-v10.15.0.md)
-- 当前根目录为 **v10.15.0（发行版）**：含图标、指纹规则、WMI/Syslog 引擎与安全加固、WMI 远程 DCOM 修复、WMI 结果列宽自适应、Syslog 网卡监听、四模式界面配色、Ping 结果直通三处目标、Syslog 多后端存储与归档、外部库初始化脚本向导与连接预检、内置库分片与全模式历史查询、中英双语界面、Ping 结果厂商与系统识别、便携 zip 与 exe 安装包（含卸载器）
+- `v10.15.1`：**代码质量与安全加固**。移除 25 个文件的 `# pylint: disable=all`，改为按 Gitee CodeCheck 实际规则集逐文件精确抑制（范围外规则不予抑制，保留静态检查力）；20 处 `try/except X: pass` 改为 `contextlib.suppress(X)`，清理 9 处未使用导入。修复 `installer/win32ui.py` 三个方法误加 `@staticmethod` 却保留 `self` 造成的安装器崩溃（`run()` 抛 TypeError、进度条参数错位、消息泵空转卡死）。本地服务新增 Host / Origin 校验：阻止浏览器中的任意网页经 WebSocket 驱动本机扫描内网，同时封堵 DNS rebinding 绕过。
+- 当前根目录为 **v10.15.1（发行版）**：含图标、指纹规则、WMI/Syslog 引擎与安全加固、WMI 远程 DCOM 修复、WMI 结果列宽自适应、Syslog 网卡监听、四模式界面配色、Ping 结果直通三处目标、Syslog 多后端存储与归档、外部库初始化脚本向导与连接预检、内置库分片与全模式历史查询、中英双语界面、Ping 结果厂商与系统识别、便携 zip 与 exe 安装包（含卸载器）
 
 ## 运行
 
@@ -538,14 +539,14 @@ PyInstaller 已把图标写进 exe，快捷方式直接用 exe 的图标即可�
 双击 `dist/refresh-icon-cache.bat` 重建缓存（会重启资源管理器，不动任何文件）；
 不想重启就用新文件名跑一次（缓存键随路径变化），图标会立刻变新。
 
-## 分发方式（v10.15.0）
+## 分发方式（v10.15.1）
 
-`dist/` 下两个 10.14 产物，选一个用：
+`dist/` 下两个 10.15.1 产物，选一个用：
 
 | 产物 | 大小 | 适用 |
 |---|---|---|
-| `NetDiagSetup-10.15.0.exe` | 约 72 MB | 给同事装到自己电脑：双击 → 默认装到 `C://Program Files\NetDiag`（弹一次 UAC），自动建快捷方式、可卸载 |
-| `NetDiag_v10.15.0_portable.zip` | 约 58 MB | 拷到 U 盘 / 共享盘：解压出 `NetDiag` 文件夹，双击 `NetDiag.exe` 就能跑 |
+| `NetDiagSetup-10.15.1.exe` | 约 72 MB | 给同事装到自己电脑：双击 → 默认装到 `C://Program Files\NetDiag`（弹一次 UAC），自动建快捷方式、可卸载 |
+| `NetDiag_v10.15.1_portable.zip` | 约 58 MB | 拷到 U 盘 / 共享盘：解压出 `NetDiag` 文件夹，双击 `NetDiag.exe` 就能跑 |
 
 ### 便携版
 
@@ -577,7 +578,7 @@ NetDiag\
 命令行参数（批量部署用）：
 
 ```bat
-NetDiagSetup-10.15.0.exe /S /D="D:\Tools\NetDiag" /NORUN
+NetDiagSetup-10.15.1.exe /S /D="D:\Tools\NetDiag" /NORUN
 ```
 
 | 参数 | 说明 |
@@ -607,7 +608,7 @@ python tools/build_release.py     # 生成 build/payload.zip、安装包与便�
 
 ```
 netdiag/
-├── main_qt.py               # v10.15.0 PySide6 原生 GUI 入口
+├── main_qt.py               # v10.15.1 PySide6 原生 GUI 入口
 ├── test_theme.py            # 配色单元测试（令牌 / 解析 / 配置 / QSS）
 ├── test_theme_gui.py        # 换肤联动测试（离屏，验证样式与表格重上色）
 ├── test_weakpass.py         # 弱口令探测的协议级自测（本地模拟服务端）
@@ -639,8 +640,8 @@ netdiag/
 │   ├── uninstall.py         # 卸载程序（自复制到 TEMP 后删整目录/快捷方式/注册表 + 日志）
 │   └── setup.manifest       # 清单：asInvoker + comctl32 v6 + Per-Monitor DPI（提权由程序自己按需触发）
 ├── dist/NetDiag/            # onedir 打包产物（便携目录版）
-├── dist/NetDiagSetup-10.15.0.exe        # 安装包（约 72 MB）
-├── dist/NetDiag_v10.15.0_portable.zip   # 便携版压缩包（约 58 MB）
+├── dist/NetDiagSetup-10.15.1.exe        # 安装包（约 72 MB）
+├── dist/NetDiag_v10.15.1_portable.zip   # 便携版压缩包（约 58 MB）
 ├── v2.0/ … v9.0/            # 历史版本完整快照，可回退
 ```
 

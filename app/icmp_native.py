@@ -11,14 +11,13 @@ IcmpSendEcho 是 iphlpapi 的同步 API：不需要管理员权限（不是 raw 
 Status 码（11003），不会被误当成 echo reply 计入收包数。
 """
 from __future__ import annotations
-# pylint: disable=all
+# pylint: disable=broad-exception-caught,invalid-name
 
 import ctypes
 import platform
 import socket
 import struct
 import threading
-import time
 from dataclasses import dataclass
 from typing import Optional
 

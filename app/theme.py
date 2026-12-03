@@ -14,7 +14,7 @@
 只依赖标准库；Qt 只在探测系统主题的兜底分支里延迟导入。
 """
 from __future__ import annotations
-# pylint: disable=all
+# pylint: disable=broad-exception-caught
 import logging
 LOG = logging.getLogger(__name__)
 
@@ -180,6 +180,7 @@ CHIP_TOKENS = {
     "muted_weak": ("muted_weak", ""),
     "text_soft": ("text_soft", ""),
 }
+
 
 # ---------------------------------------------------------------- 颜色工具
 

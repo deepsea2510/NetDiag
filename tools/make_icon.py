@@ -11,7 +11,6 @@
     python tools/make_icon.py --out assets --preview
 """
 from __future__ import annotations
-# pylint: disable=all
 
 import argparse
 import logging
@@ -208,15 +207,15 @@ def main():
         pad, gap = 36, 28
         row = [(256, images[256]), (64, images[64]), (48, images[48]),
                (32, images[32]), (24, images[24]), (16, images[16])]
-        W = pad * 2 + sum(s for s, _ in row) + gap * (len(row) - 1)
-        H = pad * 2 + 256
-        canvas = QImage(W, H, QImage.Format_ARGB32)
+        w = pad * 2 + sum(s for s, _ in row) + gap * (len(row) - 1)
+        h = pad * 2 + 256
+        canvas = QImage(w, h, QImage.Format_ARGB32)
         canvas.fill(QColor("#EEF3F1"))
         p = QPainter(canvas)
         p.setRenderHint(QPainter.SmoothPixmapTransform, True)
         x = pad
         for size, im in row:
-            p.drawImage(QRectF(x, (H - size) / 2, size, size), im)
+            p.drawImage(QRectF(x, (h - size) / 2, size, size), im)
             x += size + gap
         p.end()
         canvas.save(str(out / "icon_preview.png"), "PNG")

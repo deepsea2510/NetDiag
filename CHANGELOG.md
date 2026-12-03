@@ -2,6 +2,32 @@
 
 本文件记录 NetDiag 各版本的重要变更，格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本按时间倒序排列。
 
+## [v10.15.1] - 2026-12-03
+
+### 安全
+- **本地服务补 Host / Origin 校验**（`app/api.py`）：服务虽只监听 `127.0.0.1`，但浏览器中的任意网页都能直接连 `ws://127.0.0.1:<port>/ws`（WebSocket 不受同源策略约束），借用户本机发起内网端口扫描 / 弱口令探测；DNS rebinding 也能让外部域名解析到回环地址从而绕过 Host 判断。现在 HTTP 中间件要求 Host（以及存在时的 Origin）必须是本机主机名，否则返回 403；WebSocket 在 `accept()` 之前做同样校验，非本机来源以 1008 关闭。CLI / 测试客户端不带 Origin，行为不变。
+
+### 测试
+- 新增 `TestLocalAccessGuard`（3 例）：Host/Origin 解析（含带端口、IPv6 方括号、userinfo）、本机来源放行、外部域与伪装域（`127.0.0.1.evil.com`）拒绝。安全回归从 11 例增至 14 例。
+
+### 修复
+- **安装器三个方法被错误加上 `@staticmethod`**（`installer/win32ui.py` 的 `set_progress` / `pump` / `run`）：装饰器加上去了但签名仍保留 `self`，导致 `f.run()` 抛 `TypeError`（安装窗口直接退出）、`f.set_progress(hwnd, …)` 参数整体错位、`f.pump(0)` 消息泵空转（安装过程界面卡死）。已移除装饰器，保留实例方法语义。
+- `app/theme.py` 顶层函数前空行不足；`tools/make_icon.py` 单字母变量 `W`/`H` 改名；`app/snmp_tool.py` 循环变量 `o` 改名 `oid`。
+
+### 变更（代码质量基建）
+- **移除全部 25 个文件的 `# pylint: disable=all`**，改为按 Gitee CodeCheck 实际规则集逐文件精确抑制（每个文件 1–8 条规则，如 `invalid-name`、`too-many-branches`、`protected-access`）。`tools/make_icon.py` 已无范围内问题，恢复完整检查。
+- 范围外规则（`missing-function-docstring`、`wrong-import-position` 等 CodeCheck 并不检查的项）不予抑制，保留静态检查对真实缺陷的检出能力。
+- 20 处 `try/except X: pass` 改写为 `with contextlib.suppress(X):`，另 3 处带兜底分支的合并为单 `except` + 条件判断，消除 `pass` 分支。
+- 验证：pylint 在 CodeCheck 规则集内告警 **0 条**；`py_compile` 全量通过。
+
+### 验证与发布
+- 10 个测试脚本共 **235 例全通过**：`security_regression` 14 / `weakpass` 42 / `i18n` 21 / `syslog` 42 / `wmi` 48 / `theme` 34 / `theme_gui` 18 / `installer_retry` 3 / `v104` 9 / `task_window` 4；`test_e2e` 的 REST + WebSocket 端到端全通过。
+- 真实功能冒烟 **25 项通过**：ping（本机 / 域名 / 公网 / 不可达超时）、主机名三通道（PTR 9 ms 命中 `one.one.one.one`、mDNS 组播 2.5 s、回环回填本机名）、TCP/UDP 端口扫描与中途取消、路由追踪、DNS、SNMP 编码与 AES 往返、弱口令字典与端口映射、CSV/JSON 导出与公式注入防护、syslog 5424/3164 解析。
+- GUI 渲染校验：标题 `NetDiag v10.15.1`、Ping 表 10 列含「主机名」、「内网探测主机名」开关在位。
+- 两端（Gitee / GitHub）同步发布 v10.15.1 源码、安装包与便携版。
+
+[v10.15.1]: https://github.com/deepsea2510/NetDiag/releases/tag/v10.15.1
+
 ## [v10.15.0] - 2026-12-03
 
 ### 新增

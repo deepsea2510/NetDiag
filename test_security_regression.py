@@ -9,7 +9,7 @@
 - M1 TCP 读超时常量存在
 """
 from __future__ import annotations
-# pylint: disable=all
+# pylint: disable=protected-access
 
 import datetime as dt
 import json
@@ -136,6 +136,32 @@ class TestTcpTimeout(unittest.TestCase):
     def test_idle_timeout_defined(self):
         self.assertGreaterEqual(s.TCP_IDLE_TIMEOUT, 5)
         self.assertLessEqual(s.TCP_IDLE_TIMEOUT, 120)
+
+
+try:                                   # api 依赖 fastapi，未安装时跳过整组
+    from app import api as API_MOD
+except ImportError:
+    API_MOD = None
+
+
+@unittest.skipIf(API_MOD is None, "未安装 fastapi")
+class TestLocalAccessGuard(unittest.TestCase):
+    """本机服务来源校验：防恶意网页经 WebSocket 驱动本机扫描 / DNS rebinding。"""
+
+    def test_host_parsing(self):
+        self.assertEqual(API_MOD._host_of("127.0.0.1:8899"), "127.0.0.1")
+        self.assertEqual(API_MOD._host_of("http://localhost:8899/x"), "localhost")
+        self.assertEqual(API_MOD._host_of("[::1]:8899"), "::1")
+        self.assertEqual(API_MOD._host_of("user@evil.com:80"), "evil.com")
+
+    def test_local_hosts_allowed(self):
+        for value in ("127.0.0.1:8899", "localhost:8899", "http://127.0.0.1:8899", "[::1]:8899", ""):
+            self.assertTrue(API_MOD._is_local(value), value)
+
+    def test_foreign_rejected(self):
+        for value in ("evil.example.com", "http://evil.example.com", "192.168.1.9:8899",
+                      "127.0.0.1.evil.com", "http://127.0.0.1.evil.com:8899"):
+            self.assertFalse(API_MOD._is_local(value), value)
 
 
 if __name__ == "__main__":

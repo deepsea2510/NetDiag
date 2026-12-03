@@ -8,7 +8,8 @@
 内用：/ELEVATED 已提权  /AUTO 提权后自动继续  /DESKTOP=路径  /STARTMENU=路径
 """
 from __future__ import annotations
-# pylint: disable=all
+import contextlib
+# pylint: disable=broad-exception-caught,consider-using-with,invalid-name,too-many-arguments,too-many-branches
 
 import ctypes
 import logging
@@ -29,7 +30,7 @@ import win_lang  # noqa: E402
 from win_lang import T as L  # noqa: E402
 
 APP_NAME = win_lang.app_name()
-VERSION = "10.15.0"
+VERSION = "10.15.1"
 SETUP_TITLE = L("setup_title", app=APP_NAME, ver=VERSION)
 EXE_NAME = "NetDiag.exe"
 UNINST_NAME = "uninstall.exe"
@@ -164,10 +165,8 @@ def _write_uninstall_key(root: int, target: str, exe: str, uninst: str, size_kb:
 
 
 def _drop_key(root: int, key: str) -> None:
-    try:
+    with contextlib.suppress(OSError):
         winreg.DeleteKeyEx(root, key, winreg.KEY_WOW64_64KEY, 0)
-    except OSError:
-        pass
 
 
 def _key_exists(root: int, key: str) -> bool:
@@ -240,7 +239,7 @@ def copy_tree(src: str, dst: str) -> None:
     /MT 复制，同样内容十几秒就能完成。
     """
     os.makedirs(dst, exist_ok=True)
-    try:
+    with contextlib.suppress(OSError, subprocess.SubprocessError):
         r = subprocess.run(
             # /R:2 /W:2：默认是重试百万次、每次等 30 秒，遇到被占用的文件会假死
             [os.path.join(os.environ.get("SystemRoot", r"C:\Windows"),
@@ -250,8 +249,6 @@ def copy_tree(src: str, dst: str) -> None:
             capture_output=True, text=True, errors="replace", timeout=600)
         if r.returncode < 8:               # 0–7 都算成功（1=复制了文件）
             return
-    except (OSError, subprocess.SubprocessError):
-        pass
     shutil.copytree(src, dst, dirs_exist_ok=True)
 
 

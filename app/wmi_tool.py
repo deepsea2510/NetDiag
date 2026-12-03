@@ -6,6 +6,8 @@
 - 纯标准库实现，命令一律以 list 参数传递，绝不 shell=True；GUI 取消走可 kill 的 Popen。
 """
 from __future__ import annotations
+# pylint: disable=broad-exception-caught,consider-using-with,too-many-arguments,too-many-branches
+import contextlib
 
 import base64
 import json
@@ -544,14 +546,10 @@ def _kill_process(proc) -> None:
     """尽力终止 PowerShell 子进程并回收管道，避免关窗后残留孤儿进程。"""
     if proc.poll() is not None:
         return
-    try:
+    with contextlib.suppress(OSError):
         proc.kill()
-    except OSError:
-        pass
-    try:
+    with contextlib.suppress(subprocess.TimeoutExpired):
         proc.communicate(timeout=2)
-    except subprocess.TimeoutExpired:
-        pass
 
 
 def _invoke_cancellable(cmd: list[str], stdin_data: Optional[str], timeout_s: int,

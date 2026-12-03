@@ -4,6 +4,8 @@
 - 支持单 IP / 网段 / 范围 + 端口列表，线程池并发，实时进度回调。
 """
 from __future__ import annotations
+# pylint: disable=broad-exception-caught,too-many-arguments
+import contextlib
 
 import socket
 import concurrent.futures as cf
@@ -56,13 +58,11 @@ def scan_tcp_port(host: str, port: int, timeout: float = 0.6,
     result = PortResult(host=host, port=port, protocol="tcp", state="open")
     result.service = guess_by_port(port) or ""
     if detect:
-        try:
+        with contextlib.suppress(Exception):
             probe = probe_tcp(host, port, timeout=min(timeout + 0.4, 1.5))
             result.service = probe.get("protocol") or result.service
             result.banner = probe.get("banner", "")
             result.fingerprint = probe.get("fingerprint", "")
-        except Exception:  # noqa: BLE001
-            pass
     return result
 
 

@@ -15,7 +15,8 @@
 活动进程，于是可以直接删掉整个目录，不需要借助 cmd / rmdir / 延迟删除。
 """
 from __future__ import annotations
-# pylint: disable=all
+import contextlib
+# pylint: disable=broad-exception-caught,consider-using-with,too-many-branches
 
 import ctypes
 import os
@@ -24,7 +25,6 @@ import subprocess
 import sys
 import time
 import winreg
-from ctypes import wintypes as wt
 
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 import win32ui as ui  # noqa: E402
@@ -50,11 +50,9 @@ LOG_PATH = os.path.join(os.environ.get("TEMP", "."), "netdiag-uninstall.log")
 
 def log(msg: str) -> None:
     """卸载器是 noconsole，留一份日志便于排查（每次覆盖）。"""
-    try:
+    with contextlib.suppress(OSError):
         with open(LOG_PATH, "a", encoding="utf-8") as f:
             f.write(msg + "\n")
-    except OSError:
-        pass
 
 
 def folder_path(csidl: int) -> str:
@@ -121,10 +119,10 @@ def _delete_key_tree(root: int, key: str) -> bool:
             ok = walk(path + "\\" + sub) and ok
         try:
             winreg.DeleteKeyEx(root, path, winreg.KEY_WOW64_64KEY, 0)
-        except FileNotFoundError:
-            pass
-        except OSError:
-            ok = False
+        except OSError as exc:
+            # 键本就不存在（FileNotFoundError）视为已清理，其他错误才判定失败
+            if not isinstance(exc, FileNotFoundError):
+                ok = False
         return ok
 
     return walk(key)
@@ -152,10 +150,10 @@ def delete_registry(target: str) -> None:
             try:
                 winreg.DeleteKeyEx(root, key, winreg.KEY_WOW64_64KEY, 0)
                 log(f"已删除注册表 {root_name}\\{key}")
-            except FileNotFoundError:
-                pass
             except OSError as exc:
-                # 多半是残留子键（QSettings 的 Software\NetDiag\NetDiag）→ 递归清理
+                # 键本就不存在时无需处理；其余多半是残留子键 → 递归清理
+                if isinstance(exc, FileNotFoundError):
+                    continue
                 if _delete_key_tree(root, key):
                     log(f"已递归删除注册表 {root_name}\\{key}")
                 else:
@@ -163,13 +161,11 @@ def delete_registry(target: str) -> None:
 
 
 def _install_path_from(root: int) -> str:
-    try:
+    with contextlib.suppress(OSError):
         with winreg.OpenKey(root, REG_APP, 0, KEY_READ64) as k:
             path = winreg.QueryValueEx(k, "InstallPath")[0]
             if path and os.path.isfile(os.path.join(path, EXE_NAME)):
                 return path
-    except OSError:
-        pass
     return ""
 
 
@@ -273,10 +269,8 @@ def spawn_handoff(target: str, elevated: bool) -> bool:
                          creationflags=DETACHED_PROCESS)
     except OSError as exc:
         log(f"启动交接副本失败: {exc}")
-        try:
+        with contextlib.suppress(OSError):
             os.remove(copy)
-        except OSError:
-            pass
         return False
     log(f"已交接给临时副本 {copy}")
     return True
@@ -296,11 +290,9 @@ def cleanup_stale_copies() -> None:
         path = os.path.join(temp_dir(), name)
         if path.lower() == me:
             continue
-        try:
+        with contextlib.suppress(OSError):
             os.remove(path)
             log(f"清理旧副本 {path}")
-        except OSError:
-            pass
 
 
 def purge_tree(path: str) -> int:
@@ -477,10 +469,8 @@ def main() -> int:
     opts = parse_args(sys.argv[1:])
     handoff, elevated, confirmed = opts["handoff"], opts["elevated"], opts["confirmed"]
     if not handoff:                       # 交接副本追加写，保留原实例的记录
-        try:
+        with contextlib.suppress(OSError):
             open(LOG_PATH, "w", encoding="utf-8").close()
-        except OSError:
-            pass
     log(f"argv={sys.argv} handoff={handoff} elevated={elevated} "
         f"frozen={getattr(sys, 'frozen', False)} exe={sys.executable}")
 

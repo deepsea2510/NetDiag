@@ -8,6 +8,7 @@
 只依赖标准库，供 snmp_tool 与 GUI 共同使用。
 """
 from __future__ import annotations
+import contextlib
 
 import json
 import os
@@ -127,10 +128,8 @@ def save(state: dict) -> None:
                 json.dump(state, fh, ensure_ascii=False, indent=1)
             os.replace(tmp, path)
         except OSError as exc:
-            try:
+            with contextlib.suppress(OSError):
                 os.remove(tmp)
-            except OSError:
-                pass
             raise ValueError(f"无法写入映射库 {path}：{exc}") from exc
         _STATE = state
         _CACHE = None

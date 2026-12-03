@@ -1,10 +1,11 @@
 """FastAPI 接口层：REST 端点 + WebSocket 实时进度推送。"""
 from __future__ import annotations
+# pylint: disable=broad-exception-caught
+import contextlib
 
 import asyncio
 import uuid
 from concurrent.futures import Future
-from typing import Any
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.responses import JSONResponse, FileResponse
@@ -18,6 +19,45 @@ from . import ping_engine, port_scanner, netifaces, device_id
 app = FastAPI(title="NetDiag 网络诊断工具", version="1.0")
 STATIC_DIR = static_dir()
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+
+# ---------- 本机访问防护 ----------
+# 服务只监听 127.0.0.1，但浏览器里的任意网页仍可向本机端口发请求：
+#  - WebSocket 不受同源策略约束，恶意页面可直接连 /ws 让本机去扫内网、试弱口令；
+#  - DNS rebinding 可把外部域名解析到 127.0.0.1，绕过 Host 层判断。
+# 因此这里校验 Host / Origin 必须是本机名，非本机来源一律拒绝。
+_LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1", "0:0:0:0:0:0:0:1"}
+
+
+def _host_of(value: str) -> str:
+    """从 Host / Origin 头里取出主机名（兼容带端口、IPv6 方括号、userinfo）。"""
+    text = (value or "").strip().lower()
+    if "://" in text:
+        text = text.split("://", 1)[1]
+    text = text.split("/", 1)[0]
+    if text.startswith("["):                      # [::1]:8899
+        return text[1:].split("]", 1)[0]
+    if "@" in text:
+        text = text.rsplit("@", 1)[1]
+    parts = text.split(":")
+    if len(parts) == 2:                           # host:port
+        return parts[0]
+    return text                                   # 裸 IPv6 或无端口
+
+
+def _is_local(value: str) -> bool:
+    """空值视为本机（非浏览器发起，如 CLI/测试客户端）；否则必须是本地主机名。"""
+    host = _host_of(value)
+    return not host or host in _LOCAL_HOSTS
+
+
+@app.middleware("http")
+async def _local_only_middleware(request, call_next):
+    if not _is_local(request.headers.get("host", "")):
+        return JSONResponse({"detail": "仅允许本机访问"}, status_code=403)
+    origin = request.headers.get("origin", "")
+    if origin and not _is_local(origin):
+        return JSONResponse({"detail": "已拒绝跨站请求"}, status_code=403)
+    return await call_next(request)
 
 
 @app.get("/")
@@ -120,10 +160,8 @@ def _cancel_active(ws: WebSocket) -> bool:
 
 
 async def _ws_send(ws: WebSocket, payload: dict) -> None:
-    try:
+    with contextlib.suppress(Exception):
         await ws.send_json(payload)
-    except Exception:  # noqa: BLE001  # 连接已断开时忽略
-        pass
 
 
 async def handle_ping_ws(ws: WebSocket, data: dict, state: _TaskState) -> None:
@@ -163,7 +201,7 @@ async def handle_ping_ws(ws: WebSocket, data: dict, state: _TaskState) -> None:
     # v10.14：终端识别。只读本机邻居表 + ICMP 回包 TTL，不发任何探测包；
     # 放到线程里跑，避免 SendARP 把事件循环卡住。
     if data.get("identify", True):
-        try:
+        with contextlib.suppress(Exception):
             nets = netifaces.local_networks()
             await asyncio.to_thread(
                 device_id.annotate, results, nets,
@@ -171,8 +209,6 @@ async def handle_ping_ws(ws: WebSocket, data: dict, state: _TaskState) -> None:
                 netbios=data.get("netbios", False),
                 mdns=data.get("mdns", False),
             )
-        except Exception:                            # noqa: BLE001
-            pass
     # 若已被新任务取代，不再推送旧任务的收尾消息，避免干扰前端
     if _active_tasks.get(ws) is state:
         await _ws_send(ws, {
@@ -248,6 +284,10 @@ async def _run_task(ws: WebSocket, data: dict, state: _TaskState) -> None:
 
 @app.websocket("/ws")
 async def ws_endpoint(ws: WebSocket) -> None:
+    # WebSocket 没有同源策略，必须在 accept 前自己校验来源，否则任意网页都能驱动本机扫描。
+    if not _is_local(ws.headers.get("host", "")) or not _is_local(ws.headers.get("origin", "")):
+        await ws.close(code=1008)
+        return
     await ws.accept()
     try:
         while True:

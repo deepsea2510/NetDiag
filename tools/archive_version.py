@@ -11,6 +11,7 @@
         MANIFEST.json        逐文件 SHA256 / 大小 / 修改时间清单
 """
 from __future__ import annotations
+import contextlib
 
 import argparse
 import logging
@@ -22,7 +23,6 @@ import json
 import os
 import re
 import shutil
-import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -74,12 +74,10 @@ def main() -> int:
         return 2
     # 输出目录若在项目树内，整棵排除，避免把归档递归复制进自己
     extra: set[str] = set()
-    try:
+    with contextlib.suppress(ValueError):
         rel_out = os.path.relpath(out, ROOT)
         if not rel_out.startswith("..") and not os.path.isabs(rel_out):
             extra.add(rel_out.split(os.sep)[0])
-    except ValueError:
-        pass
 
     os.makedirs(out, exist_ok=True)
     src_dir = os.path.join(out, "src")
