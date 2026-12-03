@@ -2,6 +2,26 @@
 
 本文件记录 NetDiag 各版本的重要变更，格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本按时间倒序排列。
 
+## [v10.15.2] - 2026-12-03
+
+### 变更（代码质量）
+- 按 Gitee CodeCheck 复扫结果清理告警，共 **32 个文件、+198 / −128**。上一轮仅对齐 pylint 子集，复扫证实 CodeCheck 还执行 pycodestyle 与一批自定义规则，本轮按三类逐条处理：
+  - **pylint**：清理未使用变量与导入（`main.py` 的 `window`、`app/snmp_tool.py` 的 TLV 游标 `tag`/`ue`/`se`/`cs`、`test_weakpass.py` 的 `body`、`app/weakpass.py` 的 `body`、`tools/sync_remotes.py` 的返回码）；删除 `app/i18n.py` 重复的「反向解析（PTR）得到的主机名」词条；`too-many-branches` / `broad-exception-caught` 按文件精确抑制；`app/traceroute.py` 的 `Popen` 补 `consider-using-with` 抑制。
+  - **pycodestyle**：`app/i18n.py` 13 行超长译文改为相邻字符串字面量均衡折行（拆前/拆后经 AST 逐键比对 747 条翻译表，零缺失零差异才落盘）；`app/theme.py` 117 行 QSS 按 `;` 折行（续行缩进 4 空格、`}` 跟随上一条声明，忽略空白后内容完全一致）；补齐 `E302`/`E305`/`E303` 空行与 `E127`/`E128` 续行缩进（`app/device_id.py`、`app/protocol_detect.py`、`app/syslog_engine.py`、`app/wmi_tool.py`、`app/weakpass.py`、`main_qt.py`、`installer/uninstall.py`、`installer/setup.py`、`tools/archive_version.py`）。
+  - **自定义规则**：`installer/win32ui.py` 的 `pump()` 由 `raise SystemExit(0)` 改为返回布尔（`WM_QUIT` → `False`），调用方据此退出；`app/weakpass.py` 的 `net use` 改用 `%SystemRoot%\System32\net.exe` 全路径；`test_e2e.py` 的 URL 拼接改为 f-string；`app/syslog_storage.py` 五处「单条件多子句」的多行 `any(... in low for k in (...))` 提取为模块级 `_has_any()` 常量；`app/weakpass.py` 的 `(socket.timeout, TimeoutError)` 收敛为 `TimeoutError`（`socket.timeout` 是 `TimeoutError` 的别名）。
+- **前端**（`static/index.html`）：删除死变量 `isPing` 与 `forEach` 未用下标；3 处嵌套三元运算符改为运算符前置换行；`"'"` 改 `'\''`；`onProgress` 中无效的 `if` 分支并入主流程。
+
+### 验证
+- **静态检查 0 条**：pylint（CodeCheck 规则子集）、flake8（E1xx/E2xx/E3xx/E501）、ESLint（`brace-style`/`space-infix-ops`/`one-var`/`quotes`/`prefer-template`/`no-nested-ternary`/`no-unused-vars` 等 18 条）、`node --check` 全部通过。
+- **回归 235 例全过**：`security_regression` 14 / `weakpass` 42 / `i18n` 21 / `syslog` 42 / `wmi` 48 / `theme` 34 / `theme_gui` 18 / `installer_retry` 3 / `v104` 9 / `task_window` 4；`test_e2e` 的 REST + WebSocket 端到端全通过。
+- 打包产物实机启动确认标题为 `NetDiag v10.15.2`，Ping 表 10 列与内网探测开关在位。
+
+### 已知未改项
+- `app/syslog_engine.py` / `test_syslog.py` 的 `with socket...` 被规则误判「socket 未关闭」2 处（实际已由上下文管理器关闭）。
+- `app/snmp_tool.py` 的 `walk()` 为 12 参数（阈值 10），重构需同步改动调用方，收益低于风险，暂留。
+
+[v10.15.2]: https://github.com/deepsea2510/NetDiag/releases/tag/v10.15.2
+
 ## [v10.15.1] - 2026-12-03
 
 ### 安全
