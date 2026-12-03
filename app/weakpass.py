@@ -1540,7 +1540,7 @@ def check_mongodb(host, port, creds, timeout, deadline) -> WeakResult:
         while time.time() < deadline_t and len(raw) < 65536:
             try:
                 chunk = sock.recv(4096)
-            except (socket.timeout, TimeoutError):
+            except TimeoutError:
                 break
             if not chunk:
                 break
