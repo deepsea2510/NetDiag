@@ -1,4 +1,4 @@
-# NetDiag 网络诊断工具 v10.17.1
+# NetDiag 网络诊断工具 v10.17.2
 
 本地运行的网络诊断桌面工具（PySide6 原生 GUI）：原生 ICMP 批量 Ping、端口扫描、协议指纹识别、弱口令/未授权访问自查（默认关闭）、路由跟踪、DNS、SNMP v1-v3、WMI 只读查询、Syslog 服务、无线（WLAN）体检。界面支持**中英双语**，跟随系统语言自动适配，也可在菜单手动切换。
 
@@ -96,7 +96,8 @@
 - `v10.16.0`：**新增无线（WLAN）诊断**。`app/wlan_tool.py` 用 ctypes 绑定 `wlanapi.dll` 采集网卡能力、无线电开关、当前连接、周边网络、BSS 明细与已保存配置审计；`WlanWorker` 在独立线程内开关句柄、触发 `WlanScan` 并按 200 ms 分段等待约 3.2 秒刷新（可随时取消），首次切到该页签才执行，不进启动路径。Windows 11 24H2+ 的定位门控映射为 `WlanPermissionError`，界面按项列出被拦内容而不是整体失败。**审查与修复**：`WLAN_AVAILABLE_NETWORK` 漏写首个字段 `strProfileName[256]`，ctypes 算得 116 字节而实际为 628，整张表会错位读取（补字段并用 `sizeof` / 字段偏移断言锁死）；5G 低端 4910–4995 MHz 会算出负数信道、6G 信道 2（5935 MHz）识别为 0；配置 XML 增加 64 KB 上限并拒绝 DTD/ENTITY；导出按钮在「只有周边网络」时不可点；横幅异常文本改为纯文本渲染。新增 8 例结构/边界用例，无线面板静态文案进中英字典。
 - `v10.17.0`：**无线信道占用图与干扰评分**。新增 `app/wlan_spectrum.py`（纯数据：`channel_to_frequency` / `channel_width_from_ies` / `channel_load_dbm` / `load_score` / `band_summary` / `spectrum_model`）与 `app/spectrum_view.py`（`QPainter` 自绘控件），不引入 QtCharts。带宽取自 IE：HT Operation(61) 的 STA Channel Width 位是 **bit2(0x04)**（此前按 0x03 判断会让全部 AP 记成 20 MHz）、VHT Operation(192) 的 chw/seg0 换算出 80 / 160 与中心频点、HE Operation 兼容 6 GHz。干扰分按频谱重叠折算功率后相加，不再按 `|Δ信道| ≤ 4` 计数（旧法把不相邻的 80 MHz AP 也算成邻居）；建议信道按各信道单算得分，避免 `scores.get(ch, 0)` 把没被占用的低信道误判为「畅通」。同时修掉正向映射：5G 4910–4995 会算出负数信道、6G ch2 落不到频点。界面加「显示频谱图 / 导出 PNG」，收起时 `setFixedHeight(0)` + `updateGeometry()`，整页套 `QScrollArea`。
 - `v10.17.1`：**无线页改为手动检测、结果表固定 9 行**。切到「📶 无线诊断」不再自动发起体检（原实现首次进页签就跑一轮，3 秒扫描 + 一次位置权限申请，用户可能只是想看看上次结果），网卡下拉未检测前禁用并带「点『立即检测』后列出本机无线网卡」提示，检测完成后才放出列表；切换网卡也不再自动重测，只提示「点『立即检测』按新网卡重新体检」。结果区表格由「给多少占多少」（`Ignored` + 最小 130px，1080p 上只剩 2 行半）改为固定 320px，稳定可见 9 行；窗口不够高时由外层 `QScrollArea` 滚动，收起频谱图后 1080p 下刚好一屏放下。
-- 当前根目录为 **v10.17.1（发行版）**：含图标、指纹规则、WMI/Syslog 引擎与安全加固、WMI 远程 DCOM 修复、WMI 结果列宽自适应、Syslog 网卡监听、四模式界面配色、Ping 结果直通三处目标、Syslog 多后端存储与归档、外部库初始化脚本向导与连接预检、内置库分片与全模式历史查询、中英双语界面、Ping 结果厂商与系统识别、无线（WLAN）体检、便携 zip 与 exe 安装包（含卸载器）
+- `v10.17.2`：**网卡列表不再等检测**。上一版把网卡下拉锁到检测之后，结果变成「不点检测就没法选网卡」。改为进页面先单独枚举网卡（`WlanAdaptersWorker`，一次 `WlanEnumInterfaces`，实测 0.08 秒、免位置权限、不触发 `WlanScan`），列表到手即可选，体检仍由「立即检测」触发；枚举失败或无网卡时横幅直接给结论。
+- 当前根目录为 **v10.17.2（发行版）**：含图标、指纹规则、WMI/Syslog 引擎与安全加固、WMI 远程 DCOM 修复、WMI 结果列宽自适应、Syslog 网卡监听、四模式界面配色、Ping 结果直通三处目标、Syslog 多后端存储与归档、外部库初始化脚本向导与连接预检、内置库分片与全模式历史查询、中英双语界面、Ping 结果厂商与系统识别、无线（WLAN）体检、便携 zip 与 exe 安装包（含卸载器）
 
 ## 运行
 
@@ -491,6 +492,8 @@ MongoDB、VNC、ES、Docker、Memcached、Telnet、FTP、SMTP、Redis、HTTP Bas
 
 - **手动触发（v10.17.1 起）**：切到该页只显示「尚未检测」，检测由「立即检测」按钮发起，
   不会自动跑；换网卡后也需再点一次。结果表固定 320px（约 9 行），窗口不够高时整页滚动。
+- **进页面先列网卡（v10.17.2 起）**：只枚举一次网卡（毫秒级、免权限、不触发扫描），
+  下拉立即可选，不必先跑一轮检测。
 - **权限门控**：Windows 11 24H2 起，`WlanScan`、可用网络列表、BSS 列表与「当前连接」查询都要求
   「精确位置」权限（设置 → 隐私和安全性 → 定位）。未授权时统一返回 `ERROR_ACCESS_DENIED(5)`；
   `netsh wlan` 与 NDIS WMI 同样被拦，**提权也绕不过**。被拦的项目在顶部横幅逐项列出，并给
@@ -568,14 +571,14 @@ PyInstaller 已把图标写进 exe，快捷方式直接用 exe 的图标即可�
 双击 `dist/refresh-icon-cache.bat` 重建缓存（会重启资源管理器，不动任何文件）；
 不想重启就用新文件名跑一次（缓存键随路径变化），图标会立刻变新。
 
-## 分发方式（v10.17.1）
+## 分发方式（v10.17.2）
 
-`dist/` 下两个 10.17.1 产物，选一个用：
+`dist/` 下两个 10.17.2 产物，选一个用：
 
 | 产物 | 大小 | 适用 |
 |---|---|---|
-| `NetDiagSetup-10.17.1.exe` | 约 72 MB | 给同事装到自己电脑：双击 → 默认装到 `C://Program Files\NetDiag`（弹一次 UAC），自动建快捷方式、可卸载 |
-| `NetDiag_v10.17.1_portable.zip` | 约 58 MB | 拷到 U 盘 / 共享盘：解压出 `NetDiag` 文件夹，双击 `NetDiag.exe` 就能跑 |
+| `NetDiagSetup-10.17.2.exe` | 约 72 MB | 给同事装到自己电脑：双击 → 默认装到 `C://Program Files\NetDiag`（弹一次 UAC），自动建快捷方式、可卸载 |
+| `NetDiag_v10.17.2_portable.zip` | 约 58 MB | 拷到 U 盘 / 共享盘：解压出 `NetDiag` 文件夹，双击 `NetDiag.exe` 就能跑 |
 
 ### 便携版
 
@@ -607,7 +610,7 @@ NetDiag\
 命令行参数（批量部署用）：
 
 ```bat
-NetDiagSetup-10.17.1.exe /S /D="D:\Tools\NetDiag" /NORUN
+NetDiagSetup-10.17.2.exe /S /D="D:\Tools\NetDiag" /NORUN
 ```
 
 | 参数 | 说明 |
@@ -637,7 +640,7 @@ python tools/build_release.py     # 生成 build/payload.zip、安装包与便�
 
 ```
 netdiag/
-├── main_qt.py               # v10.17.1 PySide6 原生 GUI 入口
+├── main_qt.py               # v10.17.2 PySide6 原生 GUI 入口
 ├── test_theme.py            # 配色单元测试（令牌 / 解析 / 配置 / QSS）
 ├── test_theme_gui.py        # 换肤联动测试（离屏，验证样式与表格重上色）
 ├── test_weakpass.py         # 弱口令探测的协议级自测（本地模拟服务端）
