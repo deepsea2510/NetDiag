@@ -17,6 +17,8 @@ from ctypes import wintypes
 from dataclasses import dataclass
 from typing import Dict, List
 
+from app import wlan_spectrum as spectrum
+
 ERROR_SUCCESS = 0
 ERROR_ACCESS_DENIED = 5
 ERROR_NOT_SUPPORTED = 50
@@ -364,8 +366,12 @@ class NetworkEntry:
 
 
 @dataclass
-class BssEntry:
-    """同一个 SSID 下的单个接入点。"""
+class BssEntry:  # pylint: disable=too-many-instance-attributes
+    """同一个 SSID 下的单个接入点。
+
+    width_mhz / center_mhz 由关联元素（IE）推出：20/40/80/160 MHz 与真实
+    中心频点，画信道占用图要用；解析失败时退回 20 MHz 与主信道频率。
+    """
 
     ssid: str
     bssid: str
@@ -373,6 +379,8 @@ class BssEntry:
     quality: int
     channel: int
     phy: str
+    width_mhz: int = 20
+    center_mhz: int = 0
 
 
 @dataclass
@@ -729,6 +737,36 @@ def list_items(ptr, item_cls, count: int):
     return (item_cls * total).from_address(ctypes.addressof(ptr.contents.items))
 
 
+def ie_bytes(entry, base: int, limit: int = 4096) -> bytes:
+    """取出该 BSS 条目关联的 IE 原始字节。
+
+    ulIeOffset 是相对「本条目结构体起始地址」的偏移，所以必须传条目基址。
+    """
+    offset = int(entry.ie_offset)
+    size = int(entry.ie_size)
+    if offset <= 0 or size <= 0 or size > limit:
+        return b""
+    return ctypes.string_at(base + offset, size)
+
+
+def _bss_entry(entry, base: int) -> BssEntry:
+    """把一条 BSS 结构体转成数据类；base 是这条结构体的起始地址。"""
+    khz = int(entry.center_freq)
+    band = spectrum.band_of_frequency(khz)
+    width, seg = spectrum.channel_width_from_ies(ie_bytes(entry, base))
+    center_khz = spectrum.channel_to_frequency(seg, band) if seg else khz
+    return BssEntry(
+        ssid=decode_ssid(bytes(entry.ssid.ssid), int(entry.ssid.length)),
+        bssid=format_mac(bytes(entry.bssid)),
+        rssi_dbm=int(entry.rssi),
+        quality=int(entry.link_quality),
+        channel=frequency_to_channel(khz),
+        phy=PHY_NAMES.get(int(entry.bss_phy), f"未知({int(entry.bss_phy)})"),
+        width_mhz=width,
+        center_mhz=(center_khz or khz) // 1000,
+    )
+
+
 def to_network_entry(item) -> NetworkEntry:
     """把可用网络结构体转成可读条目。"""
     ssid = decode_ssid(bytes(item.ssid.ssid), int(item.ssid.length))
@@ -897,21 +935,12 @@ class WlanSession:
         _raise_for(code, "读取 BSS 列表")
         result = []
         try:
-            for entry in list_items(buf, WlanBssEntry, buf.contents.count):
-                result.append(
-                    BssEntry(
-                        ssid=decode_ssid(
-                            bytes(entry.ssid.ssid), int(entry.ssid.length)
-                        ),
-                        bssid=format_mac(bytes(entry.bssid)),
-                        rssi_dbm=int(entry.rssi),
-                        quality=int(entry.link_quality),
-                        channel=frequency_to_channel(int(entry.center_freq)),
-                        phy=PHY_NAMES.get(
-                            int(entry.bss_phy), f"未知({int(entry.bss_phy)})"
-                        ),
-                    )
-                )
+            count = int(buf.contents.count)
+            entries = list_items(buf, WlanBssEntry, count)
+            base = ctypes.addressof(entries)
+            step = ctypes.sizeof(WlanBssEntry)
+            for idx in range(count):
+                result.append(_bss_entry(entries[idx], base + idx * step))
         finally:
             self._api.WlanFreeMemory(buf)
         return result

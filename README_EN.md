@@ -1,4 +1,4 @@
-# NetDiag — Network Diagnostics for Windows v10.16.2
+# NetDiag — Network Diagnostics for Windows v10.17.0
 
 **NetDiag** is a locally-running Windows network diagnostics desktop tool (native PySide6 GUI) with zero backend dependencies — all data stays on your machine. The UI supports **English / 简体中文**: it follows the operating system language automatically and can be switched anytime from the **Language** menu (简体中文介绍请见 [README.md](README.md)）。
 
@@ -22,11 +22,12 @@
   - **External Database** — MySQL / PostgreSQL / SQL Server / Oracle / generic ODBC DSN, with an init-SQL wizard for DBAs and structured connection preflight diagnostics
 - **History Search** — keyword / source / severity / category / time-range search across all SQLite shards and file archives (including gzip), exportable to CSV/JSON
 - **Wi-Fi Checkup** (v10.16) — a read-only WLAN page built on `wlanapi.dll` via ctypes (no new dependencies): adapter PHY capabilities (5G / Wi-Fi 6 / 6E), hardware & software radio state, current connection (SSID / BSSID / PHY / signal / rates), a single merged scan table (one row per access point with SSID / BSSID / signal dBm / quality / channel / PHY / cipher / saved / connectable, strongest first) and a security audit of every saved profile (WEP / TKIP / open network / auto-join / MAC randomisation). It never calls `WlanSet*` / `WlanConnect`, changes no configuration, joins no network, reads no key material and uploads nothing. On Windows 11 24H2+ the nearby scan and the current-connection query require the **Precise location** permission; when blocked the header lists each blocked item and offers a Location settings shortcut while the permission-free checks still render as usual — or untick "also scan nearby networks" to run the permission-free subset only
+- **Channel occupancy chart** (v10.17) — tick "show spectrum chart" to plot every access point as a hill: x-axis spans the band's channels, y-axis is signal strength, and the width of the hill is the AP's real bandwidth (20 / 40 / 80 / 160 MHz parsed from the HT / VHT / HE IEs, falling back to 20 MHz). Co-channel and adjacent-channel power are weighted by actual spectral overlap and summed into a 0–100 interference score (-90 dBm → 0, -60 dBm → 100), with a "clear / moderate / crowded / bad" verdict plus the least-loaded channel per band. 2.4G / 5G / 6G each get their own subplot; bands the adapter does not support are skipped. One click exports a PNG, drawn with `QPainter` (no QtCharts, no extra package size), and unticking the box collapses the panel to zero height.
 - **Theming** — light / dark / follow-system / custom accent colors
 
 ## Download
 
-See the **Releases** page of this repository: `NetDiagSetup-10.16.2.exe` (installer with uninstaller) and `NetDiag_v10.16.2_portable.zip` (portable). SHA256 checksums are listed in each release.
+See the **Releases** page of this repository: `NetDiagSetup-10.17.0.exe` (installer with uninstaller) and `NetDiag_v10.17.0_portable.zip` (portable). SHA256 checksums are listed in each release.
 
 ## Run from source
 

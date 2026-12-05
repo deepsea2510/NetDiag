@@ -42,9 +42,9 @@ LANG_NAMES = {
 # 键 = 界面中文原文（与源码字面量一致），值 = English。
 _EN: dict[str, str] = {
     # 主窗口
-    "NetDiag v10.16.2 网络诊断工具": "NetDiag v10.16.2 Network Diagnostics",
-    "NetDiag v10.16.2 · 本地运行，诊断数据不上传 · 端口/弱口令/指纹 + WMI + Syslog + 无线体检":
-        "NetDiag v10.16.2 · Runs locally, diagnostics never leave this machine · "
+    "NetDiag v10.17.0 网络诊断工具": "NetDiag v10.17.0 Network Diagnostics",
+    "NetDiag v10.17.0 · 本地运行，诊断数据不上传 · 端口/弱口令/指纹 + WMI + Syslog + 无线体检":
+        "NetDiag v10.17.0 · Runs locally, diagnostics never leave this machine · "
         "Port/weak-cred/fingerprint + WMI + Syslog + Wi-Fi checkup",
     # 标签页
     "📡  Ping 诊断": "📡  Ping",
@@ -933,6 +933,30 @@ _EXTRA_EN.update({
     "连接模式": "Mode",
     "自动连接": "Auto-join",
     "风险": "Risk",
+})
+
+# v10.17 信道占用图：图上的静态文案；分数定性词（畅通/一般/拥挤/很差）
+# 是数据值，也一并进字典，界面按语言取。
+_EXTRA_EN.update({
+    "显示频谱图": "Show spectrum",
+    "关闭后只留表格，省出纵向空间": "Hide the chart and keep the table only",
+    "同一轮扫描的 2.4G / 5G / 6G 分开看": "View 2.4 / 5 / 6 GHz from the same scan separately",
+    "导出 PNG": "Export PNG",
+    "导出频谱图": "Export spectrum",
+    "把当前频段的信道占用图存成图片": "Save the channel occupancy chart of this band as an image",
+    "该频段暂无扫描数据": "No scan data for this band",
+    "该频段没有扫描到接入点": "No access point found on this band",
+    "干扰评分": "Interference",
+    "同信道": "co-channel",
+    "邻道": "adjacent",
+    "建议信道": "best channel",
+    "畅通": "clear",
+    "一般": "moderate",      # fair 已被「尚可」占用，重复值会破坏 EN↔ZH 可逆性
+    "拥挤": "crowded",
+    "很差": "severe",
+    "2.4 GHz": "2.4 GHz",
+    "5 GHz": "5 GHz",
+    "6 GHz": "6 GHz",
 })
 
 _EN.update(_EXTRA_EN)

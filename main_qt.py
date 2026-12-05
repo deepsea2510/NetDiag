@@ -34,7 +34,8 @@ from app.utils import expand_targets, expand_ports, TargetParseError
 from app import (ping_engine, port_scanner, traceroute as trace_engine, dig_tool,
                  snmp_tool, oid_store, weakpass, fingerprint, report, protocol_detect,
                  wmi_tool, syslog_engine, syslog_storage, theme, device_id, wlan_tool,
-                 wlan_scan)
+                 wlan_scan, wlan_spectrum)
+from app.spectrum_view import SpectrumView
 from app.netifaces import local_networks
 from app.paths import app_root
 from app import i18n  # v10.13：界面多语言（中文/英文，跟随系统 + 手动切换）
@@ -2255,7 +2256,7 @@ class MainWindow(QMainWindow):
         super().__init__()
         i18n.ensure_init()              # v10.13：先解析语言，动态文案才能按当前语言生成
         ensure_titlebar_tint()
-        self.setWindowTitle("NetDiag v10.16.2 网络诊断工具")
+        self.setWindowTitle("NetDiag v10.17.0 网络诊断工具")
         self.setWindowIcon(_app_icon())
         self.setMinimumSize(980, 720)
         self.resize(1120, 820)
@@ -2310,6 +2311,9 @@ class MainWindow(QMainWindow):
         self._wlan_reported = False
         self.wlan_worker = None
         self._wlan_scanned = False
+        # v10.17：信道占用图的数据源（合并后的扫描行）与本机连接的那个 BSSID
+        self._wlan_rows = []
+        self._wlan_current_bssid = ""
         # v10.8：界面配色。跟随系统时用定时器轮询注册表（读一次约 0.1ms），
         # 免得为这一件事引入额外的 Win32 事件钩子。
         self._theme_cfg = theme.load_config()
@@ -2389,6 +2393,11 @@ class MainWindow(QMainWindow):
                 wmi_env.setText(i18n.tr("环境就绪：{}").format(msg))
             else:
                 wmi_env.setText(i18n.tr("当前环境不可执行 WMI 查询：{}（WMI 仅 Windows 支持，且需 PowerShell）").format(msg))
+        # 频谱图的结论行与空态提示都是按语言即时生成的，重算一次
+        try:
+            self._refresh_spectrum()
+        except Exception:
+            LOG.debug("exception ignored", exc_info=True)
 
     def _on_close(self, event):
         """关闭窗口时统一停止线程/定时器/服务，避免 QThread 运行中销毁。"""
@@ -2451,7 +2460,7 @@ class MainWindow(QMainWindow):
         self.tabs = tabs
         tabs.currentChanged.connect(self._on_tab_changed)
 
-        foot = QLabel("NetDiag v10.16.2 · 本地运行，诊断数据不上传 · 端口/弱口令/指纹 + WMI + Syslog + 无线体检")
+        foot = QLabel("NetDiag v10.17.0 · 本地运行，诊断数据不上传 · 端口/弱口令/指纹 + WMI + Syslog + 无线体检")
         foot.setAlignment(Qt.AlignCenter)
         style_widget(foot, "color:#9aa79e;font-size:11px;padding:6px;")
 
@@ -2479,6 +2488,10 @@ class MainWindow(QMainWindow):
         self._restyle_all()
         self._sync_theme_box()
         _refresh_titlebars(palette)
+        # 自绘控件不吃 QSS，换肤后要手动重画
+        chart = getattr(self, "wlan_spectrum", None)
+        if chart is not None:
+            chart.update()
         if cfg["mode"] == "system":
             self._theme_timer.start()
         else:
@@ -3341,8 +3354,17 @@ class MainWindow(QMainWindow):
         lay.addWidget(self._wlan_status_card())
         lay.addWidget(self._wlan_result_box(), 1)
 
-        self.wlan_page = page     # 供页签切换时判断是否首次进入
-        return page
+        # v10.17：图上加表以后，1080p 屏上一屏放不下（会被裁掉半张图），
+        # 整页放进滚动区，窗口够高时仍然是展平的，不够高就纵向滚动。
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+        scroll.viewport().setAutoFillBackground(False)
+        scroll.setWidget(page)
+        self.wlan_page = scroll    # 供页签切换时判断是否首次进入
+        self.wlan_page_body = page
+        return scroll
 
     def _wlan_control_card(self):
         card = QGroupBox("无线适配器")
@@ -3389,6 +3411,7 @@ class MainWindow(QMainWindow):
     def _wlan_result_box(self):
         box = QGroupBox("检测结果")
         lay = QVBoxLayout(box)
+        lay.addWidget(self._wlan_spectrum_block())
         inner = QTabWidget()
         # 周边网络与 BSS 是同一轮扫描的两个视角，合成一张表：一行一个接入点，
         # 加密/已保存/可连接按 SSID 从可用网络列表关联过来。
@@ -3400,9 +3423,126 @@ class MainWindow(QMainWindow):
             ["配置名", "SSID", "认证", "加密", "连接模式", "自动连接", "风险"],
             [180, 180, 110, 110, 100, 80, 220], stretch_col=6)
         inner.addTab(self.wlan_prof_table, "已保存配置")
+        # 纵向策略设成 Ignored：表格不再按默认 sizeHint 抢高度，
+        # 可用空间全给它，行多了在表内滚动。
+        inner.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Ignored)
+        inner.setMinimumHeight(130)
         self.wlan_inner = inner
         lay.addWidget(inner)
         return box
+
+    def _wlan_spectrum_block(self):
+        """结果区的图形视角：频段切换 + 信道占用图 + 干扰结论。"""
+        wrap = QWidget()
+        col = QVBoxLayout(wrap)
+        col.setContentsMargins(0, 0, 0, 6)
+
+        head = QHBoxLayout()
+        self.wlan_spectrum_show = QCheckBox("显示频谱图")
+        self.wlan_spectrum_show.setChecked(True)
+        self.wlan_spectrum_show.setToolTip("关闭后只留表格，省出纵向空间")
+        self.wlan_spectrum_show.toggled.connect(self._on_spectrum_toggled)
+        head.addWidget(self.wlan_spectrum_show)
+
+        self.wlan_band_box = QComboBox()
+        self.wlan_band_box.setMinimumWidth(92)
+        self.wlan_band_box.setToolTip("同一轮扫描的 2.4G / 5G / 6G 分开看")
+        self.wlan_band_box.currentIndexChanged.connect(self._on_band_picked)
+        head.addWidget(self.wlan_band_box)
+
+        self.wlan_spectrum_stat = QLabel("")
+        self.wlan_spectrum_stat.setTextFormat(Qt.PlainText)
+        self.wlan_spectrum_stat.setWordWrap(True)
+        head.addWidget(self.wlan_spectrum_stat, 1)
+
+        self.wlan_chart_btn = QPushButton("导出 PNG")
+        self.wlan_chart_btn.setObjectName("preset")
+        self.wlan_chart_btn.setEnabled(False)
+        self.wlan_chart_btn.setToolTip("把当前频段的信道占用图存成图片")
+        self.wlan_chart_btn.clicked.connect(self._export_spectrum_png)
+        head.addWidget(self.wlan_chart_btn)
+
+        self.wlan_spectrum = SpectrumView()
+        col.addLayout(head)
+        col.addWidget(self.wlan_spectrum)
+        # Maximum：只按 sizeHint 占高，不再把多余空间吸到图形区
+        wrap.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Maximum)
+        self.wlan_spectrum_box = wrap
+        return wrap
+
+    def _on_spectrum_toggled(self, shown: bool):
+        """收起图时只留表；频段下拉与导出按钮跟着一起禁用。
+
+        只 setVisible 不够：布局里带 stretch 的那一格仍会占住高度，留下空白，
+        所以收起时把高度上限压到 0，展开时再放开。
+        """
+        self.wlan_spectrum.setVisible(shown)
+        self.wlan_spectrum.setFixedHeight(200 if shown else 0)
+        # sizeHint 固定后要显式通知布局重算，否则展开时仍按收起时的高度排
+        self.wlan_spectrum.updateGeometry()
+        self.wlan_spectrum_box.updateGeometry()
+        self.wlan_band_box.setEnabled(shown)
+        self.wlan_chart_btn.setEnabled(shown and bool(self._wlan_rows))
+
+    def _on_band_picked(self, _index: int):
+        """切频段只重算绘图数据，不重新扫描。"""
+        self._refresh_spectrum()
+
+    def _refresh_spectrum(self):
+        """按当前频段重算模型并刷新结论行。"""
+        rows = self._wlan_rows
+        bands = wlan_spectrum.bands_present(rows)
+        self._sync_band_box(bands)
+        band = self.wlan_band_box.currentData() or ""
+        if not band:
+            self.wlan_spectrum.set_model(None)
+            self.wlan_spectrum_stat.setText("")
+            self.wlan_chart_btn.setEnabled(False)
+            return
+        model = wlan_spectrum.spectrum_model(rows, band, self._wlan_current_bssid)
+        self.wlan_spectrum.set_model(model)
+        self.wlan_spectrum_stat.setText(self._spectrum_text(model["summary"]))
+        self.wlan_chart_btn.setEnabled(self.wlan_spectrum_show.isChecked())
+
+    def _sync_band_box(self, bands):
+        """只在频段集合变化时重建下拉，避免每次检测都重置用户的选择。"""
+        current = self.wlan_band_box.currentData()
+        have = [self.wlan_band_box.itemData(idx) for idx in range(self.wlan_band_box.count())]
+        if have == list(bands):
+            return
+        self.wlan_band_box.blockSignals(True)
+        self.wlan_band_box.clear()
+        for band in bands:
+            self.wlan_band_box.addItem(wlan_spectrum.BAND_LABELS[band], band)
+        self.wlan_band_box.blockSignals(False)
+        if current in bands:
+            self.wlan_band_box.setCurrentIndex(bands.index(current))
+
+    def _spectrum_text(self, summary) -> str:
+        """结论行：干扰评分 + 同/邻道 + 建议信道，一行看完。"""
+        if not summary.get("count"):
+            return i18n.tr("该频段没有扫描到接入点")
+        score = int(summary.get("score") or 0)
+        label = i18n.tr(wlan_spectrum.score_label(score))
+        return "{} {}/100（{}） · {} {} · {} {} · {} {}".format(
+            i18n.tr("干扰评分"), score, label,
+            i18n.tr("同信道"), int(summary.get("co") or 0),
+            i18n.tr("邻道"), int(summary.get("adjacent") or 0),
+            i18n.tr("建议信道"), int(summary.get("best") or 0))
+
+    def _export_spectrum_png(self):
+        """把当前频段的图按当前像素比抓成 PNG。"""
+        band = self.wlan_band_box.currentData() or ""
+        if not band or not self._wlan_rows:
+            return
+        default = f"wlan_spectrum_{band.replace('.', '')}g.png"
+        path, _ = QFileDialog.getSaveFileName(self, "导出频谱图", default, "PNG (*.png)")
+        if not path:
+            return
+        if self.wlan_spectrum.grab().save(path, "PNG"):
+            QMessageBox.information(self, "导出完成", i18n.trf("已保存到：\n{}", path))
+            return
+        QMessageBox.warning(self, "导出失败", i18n.trf("无法写入 {}", path))
 
     def _open_location_settings(self):
         """跳系统定位设置页，不代替用户改隐私开关。"""
@@ -3450,10 +3590,14 @@ class MainWindow(QMainWindow):
         self._wlan_show_status(data)
         scan_rows = wlan_scan.merge_scan(
             data.get("networks") or [], data.get("bss") or [])
+        current = data.get("current") or {}
+        self._wlan_rows = scan_rows
+        self._wlan_current_bssid = str(current.get("bssid") or "")
         self._wlan_fill_scan(scan_rows)
         self._wlan_fill_profiles(data.get("profiles") or [])
         # 两个子页签任一有内容就允许导出：只有可用网络（没拿到 BSS）时也要能导。
         self.wlan_export.setEnabled(bool(scan_rows or data.get("profiles")))
+        self._refresh_spectrum()
 
     def _wlan_fill_adapters(self, adapters):
         """重建网卡下拉；blockSignals 避免重建时触发一次多余检测。"""

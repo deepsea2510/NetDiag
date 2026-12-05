@@ -15,7 +15,7 @@ import re
 from typing import Iterable, Optional
 
 PRODUCT = "NetDiag"
-VERSION = "10.16.2"
+VERSION = "10.17.0"
 _TAG = re.compile(r"<[^>]+>")
 
 

@@ -22,6 +22,8 @@ def _scan_row(ap: dict, net: dict) -> dict:
         "quality": int(ap.get("quality") or 0),
         "channel": int(ap.get("channel") or 0),
         "phy": ap.get("phy", ""),
+        "width_mhz": int(ap.get("width_mhz") or 20),
+        "center_mhz": int(ap.get("center_mhz") or 0),
         "security": net.get("security", ""),
         "profile_hint": net.get("profile_hint", ""),
         "connectable": bool(net.get("connectable")),
