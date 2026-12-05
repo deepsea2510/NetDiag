@@ -13,6 +13,7 @@ import re
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 if _HERE not in sys.path:
@@ -126,7 +127,13 @@ class PaletteTest(unittest.TestCase):
 
     def test_unknown_mode_falls_back_to_light(self):
         self.assertEqual(theme.resolve({"mode": "rainbow"}).mode, "light")
-        self.assertEqual(theme.resolve(None).mode, "light")
+        # resolve(None) 走磁盘配置；此处把配置路径指到空文件，否则与
+        # test_theme_gui（同一进程里会把 custom 写进共享临时目录）顺序相关：
+        # gui 先跑时这里读回 custom，断言就会误报失败。
+        with tempfile.TemporaryDirectory() as tmp:
+            with mock.patch.object(theme, "config_path",
+                                   lambda: os.path.join(tmp, "theme.json")):
+                self.assertEqual(theme.resolve(None).mode, "light")
 
 
 class ConfigTest(unittest.TestCase):

@@ -42,9 +42,9 @@ LANG_NAMES = {
 # 键 = 界面中文原文（与源码字面量一致），值 = English。
 _EN: dict[str, str] = {
     # 主窗口
-    "NetDiag v10.17.0 网络诊断工具": "NetDiag v10.17.0 Network Diagnostics",
-    "NetDiag v10.17.0 · 本地运行，诊断数据不上传 · 端口/弱口令/指纹 + WMI + Syslog + 无线体检":
-        "NetDiag v10.17.0 · Runs locally, diagnostics never leave this machine · "
+    "NetDiag v10.17.1 网络诊断工具": "NetDiag v10.17.1 Network Diagnostics",
+    "NetDiag v10.17.1 · 本地运行，诊断数据不上传 · 端口/弱口令/指纹 + WMI + Syslog + 无线体检":
+        "NetDiag v10.17.1 · Runs locally, diagnostics never leave this machine · "
         "Port/weak-cred/fingerprint + WMI + Syslog + Wi-Fi checkup",
     # 标签页
     "📡  Ping 诊断": "📡  Ping",
@@ -902,6 +902,14 @@ _EXTRA_EN.update({
         "Read-only: changes no settings, joins no network, uploads nothing",
     "适配器体检": "Adapter Health",
     "尚未检测": "Not checked yet",
+    "尚未检测：点「立即检测」读取本机 Wi-Fi 状态（只读）。":
+        "Not checked yet: click Run Check to read this PC's Wi-Fi state (read-only).",
+    "点「立即检测」后列出本机无线网卡":
+        "Wireless adapters are listed after you click Run Check",
+    "选择要体检的无线网卡": "Pick the wireless adapter to check",
+    "本机未检测到无线网卡": "No wireless adapter found on this PC",
+    "已切换网卡：点「立即检测」按新网卡重新体检。":
+        "Adapter changed: click Run Check to re-check with the new adapter.",
     "检测结果": "Results",
     "扫描结果": "Scan Results",
     "（隐藏）": "(hidden)",

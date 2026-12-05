@@ -2256,7 +2256,7 @@ class MainWindow(QMainWindow):
         super().__init__()
         i18n.ensure_init()              # v10.13：先解析语言，动态文案才能按当前语言生成
         ensure_titlebar_tint()
-        self.setWindowTitle("NetDiag v10.17.0 网络诊断工具")
+        self.setWindowTitle("NetDiag v10.17.1 网络诊断工具")
         self.setWindowIcon(_app_icon())
         self.setMinimumSize(980, 720)
         self.resize(1120, 820)
@@ -2460,7 +2460,7 @@ class MainWindow(QMainWindow):
         self.tabs = tabs
         tabs.currentChanged.connect(self._on_tab_changed)
 
-        foot = QLabel("NetDiag v10.17.0 · 本地运行，诊断数据不上传 · 端口/弱口令/指纹 + WMI + Syslog + 无线体检")
+        foot = QLabel("NetDiag v10.17.1 · 本地运行，诊断数据不上传 · 端口/弱口令/指纹 + WMI + Syslog + 无线体检")
         foot.setAlignment(Qt.AlignCenter)
         style_widget(foot, "color:#9aa79e;font-size:11px;padding:6px;")
 
@@ -3336,11 +3336,15 @@ class MainWindow(QMainWindow):
         lay.setContentsMargins(14, 14, 14, 14)
 
         bar = QHBoxLayout()
-        self.wlan_banner = QLabel("正在初始化无线诊断…")
+        # 不自动检测：进页面只给一句话，检测由用户点「立即检测」触发。
+        # 无线扫描要 3 秒、且会申请位置权限，不该在切页签时擅自发起。
+        self.wlan_banner = QLabel("尚未检测：点「立即检测」读取本机 Wi-Fi 状态（只读）。")
         self.wlan_banner.setWordWrap(True)
         # 横幅里会拼异常信息，按纯文本渲染，避免其中 '<' 被当成富文本标签
         self.wlan_banner.setTextFormat(Qt.PlainText)
         self.wlan_banner.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        style_widget(self.wlan_banner,
+                     f"padding:8px;border-radius:6px;color:{theme.current()['muted']};")
         bar.addWidget(self.wlan_banner, 1)
         self.wlan_loc_btn = QPushButton("打开位置设置")
         self.wlan_loc_btn.setObjectName("preset")
@@ -3373,6 +3377,9 @@ class MainWindow(QMainWindow):
         g.addWidget(QLabel("选择网卡"), 0, 0)
         self.wlan_adapter = QComboBox()
         self.wlan_adapter.setMinimumWidth(320)
+        # 网卡列表要跑一次无线查询才有，未检测前先锁住，避免空白下拉误导
+        self.wlan_adapter.setEnabled(False)
+        self.wlan_adapter.setToolTip("点「立即检测」后列出本机无线网卡")
         self.wlan_adapter.currentIndexChanged.connect(self._on_wlan_adapter_picked)
         g.addWidget(self.wlan_adapter, 0, 1, 1, 3)
 
@@ -3423,10 +3430,12 @@ class MainWindow(QMainWindow):
             ["配置名", "SSID", "认证", "加密", "连接模式", "自动连接", "风险"],
             [180, 180, 110, 110, 100, 80, 220], stretch_col=6)
         inner.addTab(self.wlan_prof_table, "已保存配置")
-        # 纵向策略设成 Ignored：表格不再按默认 sizeHint 抢高度，
-        # 可用空间全给它，行多了在表内滚动。
-        inner.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Ignored)
-        inner.setMinimumHeight(130)
+        # v10.17.1：表格固定约 9 行（9×30 + 表头 + 边框）。原来的
+        # 「给多少占多少」（Ignored + min 130）在 1080p 上只剩 2 行半，
+        # 行一多就得在表内反复滚；改成固定高度后图与表都不再随窗口跳动，
+        # 窗口不够高时由外层滚动区接管。
+        inner.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)
+        inner.setFixedHeight(320)
         self.wlan_inner = inner
         lay.addWidget(inner)
         return box
@@ -3549,9 +3558,16 @@ class MainWindow(QMainWindow):
         QDesktopServices.openUrl(QUrl("ms-settings:privacy-location"))
 
     def _on_wlan_adapter_picked(self, _index: int):
-        """切换网卡后重测：能力与无线电状态都是按网卡查的。"""
-        if self._wlan_scanned:
-            self._start_wlan()
+        """切换网卡不再自动重测，只提示需要手动点「立即检测」。
+
+        自动重测会让「换个网卡看看」变成一次 3 秒的扫描，且用户没打算
+        重新体检时界面上的旧结果会被静默替换。
+        """
+        if not self._wlan_scanned:
+            return
+        style_widget(self.wlan_banner,
+                     f"padding:8px;border-radius:6px;color:{theme.current()['warn_fg']};")
+        self.wlan_banner.setText("已切换网卡：点「立即检测」按新网卡重新体检。")
 
     def _start_wlan(self):
         if self.wlan_worker and self.wlan_worker.isRunning():
@@ -3583,6 +3599,7 @@ class MainWindow(QMainWindow):
     @Slot(object)
     def _on_wlan_done(self, data):
         self._wlan_reported = True
+        self._wlan_scanned = True
         self.wlan_run.setEnabled(True)
         adapters = data.get("adapters") or []
         self._wlan_fill_adapters(adapters)
@@ -3612,6 +3629,8 @@ class MainWindow(QMainWindow):
             self.wlan_adapter.setCurrentIndex(idx if idx >= 0 else 0)
         self.wlan_adapter.blockSignals(False)
         self.wlan_adapter.setEnabled(bool(adapters))
+        self.wlan_adapter.setToolTip("选择要体检的无线网卡" if adapters
+                                     else "本机未检测到无线网卡")
 
     def _wlan_show_banner(self, data):
         """按「无硬件 / 权限被拦 / 正常」三种情况给出顶部结论。"""
@@ -4765,16 +4784,15 @@ class MainWindow(QMainWindow):
     # ---- v10.6.3：Syslog 监听地址支持本机网卡 ----
     @Slot(int)
     def _on_tab_changed(self, index: int):
-        """按需加载：Syslog 首次进入才枚举网卡，无线页首次进入才做体检。
+        """按需加载：Syslog 首次进入才枚举网卡。
 
-        ipconfig 约 180ms、无线扫描要等 3 秒，都不适合放在启动路径上。
+        ipconfig 约 180ms，不适合放在启动路径上；无线页则**完全不自动检测**，
+        由用户点「立即检测」——无线扫描要 3 秒并会申请位置权限，切页签就发起
+        太唐突，用户也可能只是想看看上次的结果。
         """
         current = self.tabs.widget(index)
         if current is getattr(self, "syslog_page", None) and not self._syslog_nics_scanned:
             self._refresh_syslog_nics()
-        if current is getattr(self, "wlan_page", None) and not self._wlan_scanned:
-            self._wlan_scanned = True
-            self._start_wlan()
 
     def _syslog_bind_addr(self) -> str:
         """当前要绑定的地址；手动输入非法时返回空串，由调用方提示。

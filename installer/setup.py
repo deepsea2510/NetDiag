@@ -1,8 +1,8 @@
 """NetDiag v10.17 安装程序（纯 Win32 界面，单文件 exe）。
 
 用法：
-    NetDiagSetup-10.17.0.exe                      图形界面安装（默认 C:\\Program Files\\NetDiag）
-    NetDiagSetup-10.17.0.exe /S /D=D:\\Tools\\NetDiag  静默安装到指定目录
+    NetDiagSetup-10.17.1.exe                      图形界面安装（默认 C:\\Program Files\\NetDiag）
+    NetDiagSetup-10.17.1.exe /S /D=D:\\Tools\\NetDiag  静默安装到指定目录
 
 参数：/S 静默  /D=目录  /NODESKTOP  /NOSTARTMENU  /NORUN
 内用：/ELEVATED 已提权  /AUTO 提权后自动继续  /DESKTOP=路径  /STARTMENU=路径
@@ -30,7 +30,7 @@ import win_lang  # noqa: E402
 from win_lang import tr as L  # noqa: E402
 
 APP_NAME = win_lang.app_name()
-VERSION = "10.17.0"
+VERSION = "10.17.1"
 SETUP_TITLE = L("setup_title", app=APP_NAME, ver=VERSION)
 EXE_NAME = "NetDiag.exe"
 UNINST_NAME = "uninstall.exe"
