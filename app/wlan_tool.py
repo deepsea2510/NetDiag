@@ -716,6 +716,19 @@ def _query_interface(api, handle, key, opcode: int, action: str):
     return buf, size.value
 
 
+def list_items(ptr, item_cls, count: int):
+    """把结构体末尾的「柔性数组」按 count 展开成真实数组。
+
+    Windows 这几类列表结构体的 items 长度随返回结果变化，声明时只能写
+    ``* 1``；用它直接索引第 2 项会抛 ``IndexError: invalid index``（不是
+    越界读，而是 ctypes 的长度检查）。必须按地址与 count 重新映射。
+    """
+    total = max(int(count), 0)
+    if not total:
+        return ()
+    return (item_cls * total).from_address(ctypes.addressof(ptr.contents.items))
+
+
 def to_network_entry(item) -> NetworkEntry:
     """把可用网络结构体转成可读条目。"""
     ssid = decode_ssid(bytes(item.ssid.ssid), int(item.ssid.length))
@@ -770,8 +783,7 @@ class WlanSession:
         _raise_for(code, "枚举无线网卡")
         result = []
         try:
-            for idx in range(int(buf.contents.count)):
-                item = buf.contents.items[idx]
+            for item in list_items(buf, WlanInterfaceInfo, buf.contents.count):
                 result.append(
                     WlanAdapter(
                         guid=_guid_to_text(item.guid),
@@ -863,8 +875,8 @@ class WlanSession:
         _raise_for(code, "读取可用网络")
         result = []
         try:
-            for idx in range(int(buf.contents.count)):
-                result.append(to_network_entry(buf.contents.items[idx]))
+            for item in list_items(buf, WlanAvailableNetwork, buf.contents.count):
+                result.append(to_network_entry(item))
         finally:
             self._api.WlanFreeMemory(buf)
         return result
@@ -885,8 +897,7 @@ class WlanSession:
         _raise_for(code, "读取 BSS 列表")
         result = []
         try:
-            for idx in range(int(buf.contents.count)):
-                entry = buf.contents.items[idx]
+            for entry in list_items(buf, WlanBssEntry, buf.contents.count):
                 result.append(
                     BssEntry(
                         ssid=decode_ssid(
@@ -915,8 +926,7 @@ class WlanSession:
         _raise_for(code, "读取已保存配置")
         result = []
         try:
-            for idx in range(int(buf.contents.count)):
-                item = buf.contents.items[idx]
+            for item in list_items(buf, WlanProfileInfo, buf.contents.count):
                 result.append(
                     ProfileInfo(
                         name=item.name,

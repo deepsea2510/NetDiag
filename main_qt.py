@@ -455,6 +455,10 @@ def _guard(payload: dict, label: str, fn, *args):
             payload["warnings"].append(
                 f"{label}：{wlan_tool.explain(exc.code)}（{exc.code}）")
         return _WLAN_FAILED
+    except (OSError, ValueError, IndexError, AttributeError, TypeError, KeyError) as exc:
+        # 单项解析出错只作废这一项，不能让整轮体检跟着崩
+        payload["warnings"].append(f"{label}：解析异常 {type(exc).__name__}: {exc}")
+        return _WLAN_FAILED
 
 
 def _pick_adapter(adapters, guid: str):
@@ -512,8 +516,10 @@ class WlanWorker(QThread):
         except wlan_tool.WlanError as exc:
             payload["warnings"].append(
                 f"无线接口不可用：{wlan_tool.explain(exc.code)}（{exc.code}）")
-        except (OSError, ValueError) as exc:
-            payload["warnings"].append(f"无线体检异常：{exc}")
+        # 解析异常必须落在这里：线程里未捕获的异常不会变成信号，界面会一直
+        # 停在「正在初始化」，而打包版没有控制台，连 traceback 都看不到。
+        except (OSError, ValueError, IndexError, AttributeError, TypeError, KeyError) as exc:
+            payload["warnings"].append(f"无线体检异常：{type(exc).__name__}: {exc}")
         finally:
             payload["elapsed"] = round(time.time() - began, 1)
         if not self._cancel_event.is_set():
@@ -2255,7 +2261,7 @@ class MainWindow(QMainWindow):
         super().__init__()
         i18n.ensure_init()              # v10.13：先解析语言，动态文案才能按当前语言生成
         ensure_titlebar_tint()
-        self.setWindowTitle("NetDiag v10.16.0 网络诊断工具")
+        self.setWindowTitle("NetDiag v10.16.1 网络诊断工具")
         self.setWindowIcon(_app_icon())
         self.setMinimumSize(980, 720)
         self.resize(1120, 820)
@@ -2307,6 +2313,7 @@ class MainWindow(QMainWindow):
         self._syslog_nics_scanned = False
         # v10.16：无线诊断。网卡枚举 + WlanScan 都要几百毫秒到数秒，同样等到
         # 第一次切到该页签再做，不进启动路径。
+        self._wlan_reported = False
         self.wlan_worker = None
         self._wlan_scanned = False
         # v10.8：界面配色。跟随系统时用定时器轮询注册表（读一次约 0.1ms），
@@ -2450,7 +2457,7 @@ class MainWindow(QMainWindow):
         self.tabs = tabs
         tabs.currentChanged.connect(self._on_tab_changed)
 
-        foot = QLabel("NetDiag v10.16.0 · 本地运行，诊断数据不上传 · 端口/弱口令/指纹 + WMI + Syslog + 无线体检")
+        foot = QLabel("NetDiag v10.16.1 · 本地运行，诊断数据不上传 · 端口/弱口令/指纹 + WMI + Syslog + 无线体检")
         foot.setAlignment(Qt.AlignCenter)
         style_widget(foot, "color:#9aa79e;font-size:11px;padding:6px;")
 
@@ -3422,12 +3429,28 @@ class MainWindow(QMainWindow):
         self.wlan_run.setEnabled(False)
         self.wlan_status.setText(
             "正在检测无线适配器…" + ("（含周边扫描，约 3 秒）" if do_scan else ""))
+        self._wlan_reported = False
         self.wlan_worker = WlanWorker(guid, do_scan, self)
         self.wlan_worker.signals.wlan_done.connect(self._on_wlan_done)
+        self.wlan_worker.finished.connect(self._on_wlan_finished)
         self.wlan_worker.start()
+
+    def _on_wlan_finished(self):
+        """线程退出却没送结果时兜底：不能让界面永远停在「正在初始化」。"""
+        if self._wlan_reported:
+            return
+        p = theme.current()
+        style_widget(self.wlan_banner,
+                     f"padding:8px;border-radius:6px;color:{p['bad_fg']};")
+        self.wlan_banner.setText(
+            "无线检测未返回结果（线程异常退出）。请点「立即检测」重试；"
+            "若反复失败，请反馈本机 Windows 版本与无线网卡型号。")
+        self.wlan_status.setText("检测未完成，可重试。")
+        self.wlan_run.setEnabled(True)
 
     @Slot(object)
     def _on_wlan_done(self, data):
+        self._wlan_reported = True
         self.wlan_run.setEnabled(True)
         adapters = data.get("adapters") or []
         self._wlan_fill_adapters(adapters)

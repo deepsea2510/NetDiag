@@ -2,6 +2,22 @@
 
 本文件记录 NetDiag 各版本的重要变更，格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本按时间倒序排列。
 
+## [v10.16.1] - 2026-12-05
+
+### 修复（严重 · 无线诊断页卡在「正在初始化」）
+- **症状**：切到「📶 无线诊断」后横幅恒为「正在初始化无线诊断…」，网卡下拉为空、「立即检测」一直灰着，只能重启程序。源码运行时 stderr 只有一行 `IndexError: invalid index`，打包版没有控制台，于是表现为彻底卡死。
+- **根因**：`WLAN_INTERFACE_INFO_LIST` / `WLAN_AVAILABLE_NETWORK_LIST` / `WLAN_BSS_LIST` / `WLAN_PROFILE_INFO_LIST` 的 `items` 在结构体里只能声明 `* 1`（真实长度随返回结果变化），代码却按 `range(count)` 逐项索引。扫到第 2 个网络或第 2 个接入点时 `items[1]` 抛 `IndexError`——这是 ctypes 的长度检查，不是越界读。该异常既不是 `WlanError` 也不在 `except (OSError, ValueError)` 里，直接逃出 `WlanWorker.run()`；线程结束却从未 `emit`，界面便永远停在初始化态。
+- **触发条件**：周边网络或 BSS 少于 2 条时不会发生，所以首次审查与无定位权限的机器上都测不出来；一旦定位授权、扫描真的返回多条就必崩。
+- **修法**：新增 `wlan_tool.list_items()`，按 `count` 与地址把柔性数组重新映射成真实数组（`(cls * count).from_address(addressof(items))`），四处列表遍历统一改用它。
+- **兜底**：`WlanWorker.run()` 与 `_guard()` 的异常范围补上 `IndexError / AttributeError / TypeError / KeyError`，单项解析失败只作废该项；`WlanWorker.finished` 接 `_on_wlan_finished()`，线程没送结果时把横幅切成「无线检测未返回结果，请点立即检测重试」并恢复按钮，不再无限等待。
+
+### 验证
+- 新增 `TestListItems` 3 例：声明 `* 1` 时第 2 项必然 `IndexError`、按地址展开后 3 项依次可读、`count <= 0` 返回空。
+- 实机（AX200，定位已开）：一次扫描读到 17 个周边网络 / 18 条 BSS，界面上表 19 / 21 行，横幅「检测完成，用时 3.5 秒」，导出按钮启用。
+- 回归 74 例全过；`pylint app/wlan_tool.py` **10.00/10**；`pycodestyle --max-line-length=100` 0 条。
+
+[v10.16.1]: https://github.com/deepsea2510/NetDiag/releases/tag/v10.16.1
+
 ## [v10.16.0] - 2026-12-05
 
 ### 新增（无线诊断）

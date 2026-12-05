@@ -1,4 +1,4 @@
-# NetDiag — Network Diagnostics for Windows v10.16.0
+# NetDiag — Network Diagnostics for Windows v10.16.1
 
 **NetDiag** is a locally-running Windows network diagnostics desktop tool (native PySide6 GUI) with zero backend dependencies — all data stays on your machine. The UI supports **English / 简体中文**: it follows the operating system language automatically and can be switched anytime from the **Language** menu (简体中文介绍请见 [README.md](README.md)）。
 
@@ -26,7 +26,7 @@
 
 ## Download
 
-See the **Releases** page of this repository: `NetDiagSetup-10.16.0.exe` (installer with uninstaller) and `NetDiag_v10.16.0_portable.zip` (portable). SHA256 checksums are listed in each release.
+See the **Releases** page of this repository: `NetDiagSetup-10.16.1.exe` (installer with uninstaller) and `NetDiag_v10.16.1_portable.zip` (portable). SHA256 checksums are listed in each release.
 
 ## Run from source
 

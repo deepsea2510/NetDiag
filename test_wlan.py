@@ -249,5 +249,43 @@ class TestErrors(unittest.TestCase):
         self.assertEqual(err.code, 5)
 
 
+class TestListItems(unittest.TestCase):
+    """柔性数组展开：结构体里 items 只声明 1 项，实际是 count 项。
+
+    这条曾经是线上卡死的根因：扫描到 2 个以上网络时 items[1] 直接抛
+    IndexError，异常逃出线程不变成信号，界面永远停在「正在初始化」。
+    """
+
+    def _fake_list(self, count):
+        cls = wt.WlanProfileInfo
+        size = ctypes.sizeof(wt.WlanProfileInfoList) + ctypes.sizeof(cls) * (count - 1)
+        buf = ctypes.create_string_buffer(size)
+        head = wt.WlanProfileInfoList.from_buffer(buf)
+        head.count = count
+        items = (cls * count).from_address(ctypes.addressof(head.items))
+        return ctypes.pointer(head), items, buf
+
+    def test_declared_array_only_has_one_item(self):
+        """声明为 * 1 的 items 只能索引第 0 项，这就是线上卡死的触发点。"""
+        head, _items, _buf = self._fake_list(3)
+        self.assertEqual(head.contents.count, 3)
+        with self.assertRaises(IndexError):
+            _ = head.contents.items[1]
+
+    def test_expand_by_address(self):
+        """按 count 与地址重映射后，第 2、3 项能读到自己写的值。"""
+        head, items, _buf = self._fake_list(3)
+        for idx, name in enumerate(("First", "Second", "Third")):
+            items[idx].name = name
+        rows = wt.list_items(head, wt.WlanProfileInfo, head.contents.count)
+        self.assertEqual([rows[i].name for i in range(3)],
+                         ["First", "Second", "Third"])
+
+    def test_empty_list(self):
+        """count 为 0 或负数时返回空，不构造零长数组。"""
+        self.assertEqual(wt.list_items(None, wt.WlanProfileInfo, 0), ())
+        self.assertEqual(wt.list_items(None, wt.WlanProfileInfo, -3), ())
+
+
 if __name__ == "__main__":
     unittest.main()
