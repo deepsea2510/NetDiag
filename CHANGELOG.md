@@ -2,6 +2,29 @@
 
 本文件记录 NetDiag 各版本的重要变更，格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本按时间倒序排列。
 
+## [v10.16.0] - 2026-12-05
+
+### 新增（无线诊断）
+- **「📶 无线诊断」页**：`app/wlan_tool.py` 以 ctypes 绑定 `wlanapi.dll`，零新增第三方依赖、零外部进程，只读采集网卡能力（PHY → 5G / Wi-Fi 6 / 6E）、硬软无线电开关、当前连接（SSID / BSSID / PHY / 信号 / 收发速率）、周边网络（质量→dBm、信道、认证/加密、是否已保存、可连接）、BSS 明细（同一 SSID 的多 AP、RSSI、信道）与已保存配置的安全审计（WEP / TKIP / 开放网络 / 自动连接 / MAC 随机化）。
+- **线程与懒加载**：`WlanWorker` 在线程内开关句柄（不跨线程持有），`WlanScan` 只负责触发，按 200 ms 分段等待约 3.2 秒刷新，点关窗可立即取消；首次切到该页签才执行，不进启动路径。
+- **权限降级**：Windows 11 24H2+ 未授予「精确位置」时，`WlanScan` / 可用网络 / BSS / 当前连接统一 `ERROR_ACCESS_DENIED(5)`。异常分项规定为 `WlanPermissionError`，界面顶部横幅逐项列出被拦内容并给「打开位置设置」按钮，其余项目照常出结果；取消勾选「同时扫描周边网络」即退化为免权限体检。
+- **双语**：面板静态文案（页签、分组、按钮、表头、提示）26 条进入 `_EN` 字典，动态结论按原文生成。
+
+### 审查与修复（发布前代码 + 安全审查）
+- **严重 · 结构体错位**：`WLAN_AVAILABLE_NETWORK` 漏写首个字段 `strProfileName[256]`，ctypes 算得 116 字节而实际 628 字节，周边网络表会把别的内存当 SSID / 信号 / 加密来读。补齐字段，并用 `sizeof` 与字段偏移断言（ssid@512、flags@620）锁死约定。
+- **中 · 信道换算**：5G 低端 4910–4995 MHz 按 `(f-5000)/5` 会算出负数信道（182–196 应为 `(f-4000)/5`）；6G 信道 2（5935 MHz）此前落空返回 0。改为频段表 + 两个特例，补边界用例。
+- **中 · XML 防护**：配置 XML 虽由系统生成，仍按不可信输入处理——64 KB 上限，含 `<!DOCTYPE` / `<!ENTITY` 直接拒解析，避免实体膨胀。
+- **低 · 交互**：导出按钮在「只有周边网络、没有 BSS」时不可点（启用条件漏了 `networks`）；横幅会拼异常文本，改为 `Qt.PlainText` 渲染，避免 `<` 被当富文本标签。
+- **低 · 规范**：`_wlan_show_banner` 的 `.format` 改 f-string（C0209）；`WlanWorker.run` 补 docstring（C0116）。
+- **安全结论**：无 `WlanSet*` / `WlanConnect` / `WlanDeleteProfile` 调用，不写注册表、不建子进程、无 socket / HTTP 外联；`WlanFreeMemory` 全部在 `finally`，句柄走上下文管理器；SSID 属外部可控数据，表格用纯文本项、富文本统计行经 `html.escape`、CSV 导出经 `report.clean_cell` 前缀单引号防公式注入；不读取也不显示配置里的密钥材料。
+
+### 验证
+- 单元测试 **57 例**通过：`test_wlan` 36（含 4 例结构体对齐、2 例 XML 防护、信道边界）、`test_i18n` 21。
+- 回归：`test_weakpass` + `test_task_window` 合计 50 例全过；`pylint app/wlan_tool.py` **10.00/10**；`pycodestyle --max-line-length=100`（`wlan_tool` / `test_wlan` / 新增区段）0 条。
+- 实机离屏：本机 AX200（无定位权限）→ 横幅列出「当前连接、扫描周边网络」被拦、能力与无线电正常、位置按钮可见；关扫描 → 仅「当前连接」被拦；切英文 → 页签/按钮/表头全英文、无中文残留；无网卡分支红字提示。
+
+[v10.16.0]: https://github.com/deepsea2510/NetDiag/releases/tag/v10.16.0
+
 ## [v10.15.3] - 2026-12-04
 
 ### 变更（CodeCheck 清零）

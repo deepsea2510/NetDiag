@@ -1,6 +1,6 @@
-# NetDiag 网络诊断工具 v10.15.3
+# NetDiag 网络诊断工具 v10.16.0
 
-本地运行的网络诊断桌面工具（PySide6 原生 GUI）：原生 ICMP 批量 Ping、端口扫描、协议指纹识别、弱口令/未授权访问自查（默认关闭）、路由跟踪、DNS、SNMP v1-v3、WMI 只读查询、Syslog 服务。界面支持**中英双语**，跟随系统语言自动适配，也可在菜单手动切换。
+本地运行的网络诊断桌面工具（PySide6 原生 GUI）：原生 ICMP 批量 Ping、端口扫描、协议指纹识别、弱口令/未授权访问自查（默认关闭）、路由跟踪、DNS、SNMP v1-v3、WMI 只读查询、Syslog 服务、无线（WLAN）体检。界面支持**中英双语**，跟随系统语言自动适配，也可在菜单手动切换。
 
 > [**English introduction →**](README_EN.md) — English users please read `README_EN.md`.
 
@@ -44,6 +44,8 @@
 - **应用图标（v10.2）**：`assets/netdiag.ico` 含 16～256 共 **9 档**尺寸，exe 图标、窗口标题栏、任务栏、桌面快捷方式统一；16/20/24px 单独调过线宽与节点半径，标题栏里不会糊成一条白杠
 - **WMI 只读查询（v10.5）**：新增「🖥️ WMI 查询」页，走 PowerShell `Get-CimInstance`（**不依赖已弃用的 wmic.exe**），内置 **15 条**预设（系统 / CPU / 内存 / 磁盘 / 网卡 / 服务 / 进程 / 共享 / 用户 / 补丁 / 事件日志等）并可外挂 JSON 扩展；支持本机与远程（IP + 账号密码）、自定义命名空间与 WQL、超时、结果过滤与 CSV/JSON 导出。**仅允许 SELECT 只读查询**，命令以参数列表传递、字符串转义，无 `shell=True`；远程查询需 DCOM 权限与防火墙放行
 - **Syslog 服务器（v10.5）**：新增「📥 Syslog 服务」页，本机起 UDP/TCP 监听（默认 **1514**，避开 514 占用），接收路由器 / 交换机 / Linux / 防火墙 / 容器的日志；自动识别 **RFC3164 / RFC5424 / 裸文本**，内置 **36 条**归类 / 忽略 / 严重度重写 / 阈值告警规则（可外挂 JSON），SQLite + FTS5 落盘（保留期可设），实时日志表、预警表、规则测试台、CSV/JSON 导出。告警带滑动窗口与冷却期，避免刷屏。**零新增第三方依赖**
+
+- **无线诊断（v10.16）**：新增「📶 无线诊断」页，经 `wlanapi.dll`（ctypes，**零新增第三方依赖**）只读采集 6 类信息：① 网卡能力（PHY 列表 → 是否支持 5G / Wi-Fi 6 / 6E）；② 硬件与软件无线电开关；③ 当前连接（SSID / BSSID / PHY / 信号 / 收发速率）；④ 周边网络（质量→dBm、信道、认证/加密、是否已保存、可连接）；⑤ 接入点明细（同一 SSID 的多个 BSSID、RSSI、信道）；⑥ 已保存配置逐条安全审计（WEP / TKIP / 开放网络 / 自动连接 / MAC 随机化）。**全程只读**：不调用任何 `WlanSet*` / `WlanConnect`，不改配置、不连网络、不读取密钥材料、不上传。Windows 11 24H2 起周边扫描与「当前连接」需要「精确位置」权限，被拦截时顶部横幅逐项列出被拦内容并给「打开位置设置」按钮，其余项目照常显示；取消勾选「同时扫描周边网络」即退化为免权限体检
 
 ## 版本归档
 
@@ -90,7 +92,7 @@
 - `v10.15.1`：**代码质量与安全加固**。移除 25 个文件的 `# pylint: disable=all`，改为按 Gitee CodeCheck 实际规则集逐文件精确抑制（范围外规则不予抑制，保留静态检查力）；20 处 `try/except X: pass` 改为 `contextlib.suppress(X)`，清理 9 处未使用导入。修复 `installer/win32ui.py` 三个方法误加 `@staticmethod` 却保留 `self` 造成的安装器崩溃（`run()` 抛 TypeError、进度条参数错位、消息泵空转卡死）。本地服务新增 Host / Origin 校验：阻止浏览器中的任意网页经 WebSocket 驱动本机扫描内网，同时封堵 DNS rebinding 绕过。
 - `v10.15.2`：**按 CodeCheck 复扫结果清理告警（32 文件）**。上一轮只对齐了 pylint 子集，复扫暴露出 CodeCheck 实际还跑 pycodestyle 与一批自定义规则：① pylint 侧补 `unused-variable` / `unused-import`（`main.py` 的 `window`、`snmp_tool` 的 TLV 游标、`tools` 的返回码）、`duplicate-key`（`i18n.py` 重复的 PTR 词条）、`broad-exception-caught` 与 `too-many-branches` 逐文件抑制；② pycodestyle 侧修 `E501`（`i18n.py` 13 行超长译文改为相邻字面量均衡折行，先 AST 逐键比对 747 条翻译表零差异再落盘；`theme.py` 117 行 QSS 按 `;` 折行）、`E302`/`E305`/`E303` 空行、`E127`/`E128` 续行缩进；③ 自定义规则侧把 `win32ui.pump()` 的 `raise SystemExit(0)` 改为返回布尔（`WM_QUIT` → `False`，调用方照常退出）、`net use` 改用 `%SystemRoot%\System32\net.exe` 全路径、URL 拼接改 f-string、`syslog_storage` 五处多行 `any()` 判定提取为模块级 `_has_any()`、`weakpass` 的 `(socket.timeout, TimeoutError)` 收敛为 `TimeoutError`（前者是后者别名）；④ 前端删除死变量 `isPing`、`forEach` 未用下标，3 处三元运算符改运算符前置，`"'"` 改 `'\''`。验证：pylint（CodeCheck 子集）、flake8（E1xx/E2xx/E3xx/E501）、ESLint（18 条风格规则）、`node --check` 全部 0 条，235 例回归与 REST/WebSocket 端到端全通过。
 - `v10.15.3`：**CodeCheck 告警清零（49 → 0）**。先说结论：CodeCheck **不解析** `# pylint: disable=`（多个文件顶部早已按规则抑制仍照报），且面板无单条忽略入口，只能改代码。① 命名：`app/i18n.py` 的 `T` / `F` / `PT` / `SEP` 统一为 `tr` / `trf` / `trs` / `sep`，同步 124 处调用点与 3 处 `import T as _t`，安装器 `win_lang.T` 改为 `tr`；三个 Win32/ICMP 结构体类改为 PascalCase。② 结构：`snmp_tool.walk()` 由 12 参收敛为 9 参，`with_system` / `progress` / `cancel` / `v3` 收进新增的 `WalkOptions` dataclass，`SnmpWorker` 同步改造。③ 缺陷：`device_id` 的 `except (socket.timeout, OSError)` 合并为 `OSError`（父子同捕，严重级）、`nbtstat` 改走绝对路径、`mdns_map[ip]` 改 `.get()`；多处 4–5 元布尔 `if` 提为中间变量，跨行推导与条件改单行。④ 框架约定：Qt 事件方法改 snake_case 定义 + 驼峰别名挂载（PySide6 仍按类属性注册虚函数，用 `sendEvent` + `setAcceptDrops` 实测分发一致）；安装器 `set_progress` / `pump` / `run` 不读实例，改 `@staticmethod`；前端 `resolve_host` 改 `resolveHost`，`api.py` 兼容两种键名。验证：CodeCheck 0 条（有效代码行 20,784），回归 120 例全过。
-- 当前根目录为 **v10.15.3（发行版）**：含图标、指纹规则、WMI/Syslog 引擎与安全加固、WMI 远程 DCOM 修复、WMI 结果列宽自适应、Syslog 网卡监听、四模式界面配色、Ping 结果直通三处目标、Syslog 多后端存储与归档、外部库初始化脚本向导与连接预检、内置库分片与全模式历史查询、中英双语界面、Ping 结果厂商与系统识别、便携 zip 与 exe 安装包（含卸载器）
+- `v10.16.0`：**新增无线（WLAN）诊断**。`app/wlan_tool.py` 用 ctypes 绑定 `wlanapi.dll` 采集网卡能力、无线电开关、当前连接、周边网络、BSS 明细与已保存配置审计；`WlanWorker` 在独立线程内开关句柄、触发 `WlanScan` 并按 200 ms 分段等待约 3.2 秒刷新（可随时取消），首次切到该页签才执行，不进启动路径。Windows 11 24H2+ 的定位门控映射为 `WlanPermissionError`，界面按项列出被拦内容而不是整体失败。**审查与修复**：`WLAN_AVAILABLE_NETWORK` 漏写首个字段 `strProfileName[256]`，ctypes 算得 116 字节而实际为 628，整张表会错位读取（补字段并用 `sizeof` / 字段偏移断言锁死）；5G 低端 4910–4995 MHz 会算出负数信道、6G 信道 2（5935 MHz）识别为 0；配置 XML 增加 64 KB 上限并拒绝 DTD/ENTITY；导出按钮在「只有周边网络」时不可点；横幅异常文本改为纯文本渲染。新增 8 例结构/边界用例，无线面板静态文案进中英字典。- 当前根目录为 **v10.16.0（发行版）**：含图标、指纹规则、WMI/Syslog 引擎与安全加固、WMI 远程 DCOM 修复、WMI 结果列宽自适应、Syslog 网卡监听、四模式界面配色、Ping 结果直通三处目标、Syslog 多后端存储与归档、外部库初始化脚本向导与连接预检、内置库分片与全模式历史查询、中英双语界面、Ping 结果厂商与系统识别、无线（WLAN）体检、便携 zip 与 exe 安装包（含卸载器）
 
 ## 运行
 
@@ -479,6 +481,24 @@ MongoDB、VNC、ES、Docker、Memcached、Telnet、FTP、SMTP、Redis、HTTP Bas
 
 `match` 里的字段为正则（忽略大小写），`severity` 支持 `>=err` 写法；`alert` 可选。
 
+## 无线诊断说明（v10.16）
+
+一页看完本机 Wi-Fi 的状态与风险，全部走 Windows 原生无线 API，不装驱动、不加依赖。
+
+- **权限门控**：Windows 11 24H2 起，`WlanScan`、可用网络列表、BSS 列表与「当前连接」查询都要求
+  「精确位置」权限（设置 → 隐私和安全性 → 定位）。未授权时统一返回 `ERROR_ACCESS_DENIED(5)`；
+  `netsh wlan` 与 NDIS WMI 同样被拦，**提权也绕不过**。被拦的项目在顶部横幅逐项列出，并给
+  「打开位置设置」按钮；网卡能力、无线电开关、已保存配置审计不受影响，照常出结果。
+- **免权限降级**：取消勾选「同时扫描周边网络」后不触发 `WlanScan`，只做能力 / 无线电 / 配置审计，
+  在没开定位的机器上也能用。
+- **信号换算**：Windows 的质量值是 0–100 线性映射（0 = -100 dBm，100 = -50 dBm），代码按
+  `q/2-100` 连续换算；早先按 50% 分段会在 49/50 之间跳变 24 dB，已修正并有连续性用例守着。
+- **信道换算**：`f/1000` 后分段处理 2.4G（1–13、14）、5G（含 4910–4995 的 182–196 边缘信道）、
+  6G（1–233，信道 2 的 5935 MHz 破例），落不进任何频段时返回 0。
+- **配置审计**：只解析 `<authentication>` / `<encryption>` / `<connectionMode>` / MAC 随机化开关，
+  **不读取也不显示密钥材料**；自动连接看 `connectionMode`（`autoSwitch` 只决定同 SSID 多 AP 的漫游）。
+- **隐私**：SSID 与 BSSID 只在内存与界面里出现，不上传、不落盘；只有你点「导出结果」才会写到你选的路径。
+
 ## 界面配色（v10.8）
 
 右上角「颜色模式」下拉四档，选完即时生效并写进 `%APPDATA%\NetDiag\theme.json`，下次启动沿用：
@@ -541,14 +561,14 @@ PyInstaller 已把图标写进 exe，快捷方式直接用 exe 的图标即可�
 双击 `dist/refresh-icon-cache.bat` 重建缓存（会重启资源管理器，不动任何文件）；
 不想重启就用新文件名跑一次（缓存键随路径变化），图标会立刻变新。
 
-## 分发方式（v10.15.3）
+## 分发方式（v10.16.0）
 
-`dist/` 下两个 10.15.3 产物，选一个用：
+`dist/` 下两个 10.16.0 产物，选一个用：
 
 | 产物 | 大小 | 适用 |
 |---|---|---|
-| `NetDiagSetup-10.15.3.exe` | 约 72 MB | 给同事装到自己电脑：双击 → 默认装到 `C://Program Files\NetDiag`（弹一次 UAC），自动建快捷方式、可卸载 |
-| `NetDiag_v10.15.3_portable.zip` | 约 58 MB | 拷到 U 盘 / 共享盘：解压出 `NetDiag` 文件夹，双击 `NetDiag.exe` 就能跑 |
+| `NetDiagSetup-10.16.0.exe` | 约 72 MB | 给同事装到自己电脑：双击 → 默认装到 `C://Program Files\NetDiag`（弹一次 UAC），自动建快捷方式、可卸载 |
+| `NetDiag_v10.16.0_portable.zip` | 约 58 MB | 拷到 U 盘 / 共享盘：解压出 `NetDiag` 文件夹，双击 `NetDiag.exe` 就能跑 |
 
 ### 便携版
 
@@ -580,7 +600,7 @@ NetDiag\
 命令行参数（批量部署用）：
 
 ```bat
-NetDiagSetup-10.15.3.exe /S /D="D:\Tools\NetDiag" /NORUN
+NetDiagSetup-10.16.0.exe /S /D="D:\Tools\NetDiag" /NORUN
 ```
 
 | 参数 | 说明 |
@@ -610,10 +630,11 @@ python tools/build_release.py     # 生成 build/payload.zip、安装包与便�
 
 ```
 netdiag/
-├── main_qt.py               # v10.15.3 PySide6 原生 GUI 入口
+├── main_qt.py               # v10.16.0 PySide6 原生 GUI 入口
 ├── test_theme.py            # 配色单元测试（令牌 / 解析 / 配置 / QSS）
 ├── test_theme_gui.py        # 换肤联动测试（离屏，验证样式与表格重上色）
 ├── test_weakpass.py         # 弱口令探测的协议级自测（本地模拟服务端）
+├── test_wlan.py             # 无线模块的纯函数 / 结构体对齐 / XML 防护用例
 ├── NetDiagQt.spec           # PyInstaller 打包配置
 ├── app/
 │   ├── ping_engine.py       # Ping 引擎（原生 ICMP / 系统命令双通道）
@@ -665,4 +686,5 @@ netdiag/
 - 弱口令探测覆盖上表 17 类协议：**MSSQL / Oracle / LDAP / MongoDB 口令爆破**仍未实现（MongoDB 只判未授权）；VNC 需要口令时只标注不爆破
 - RDP 的凭据验证依赖同机 445 可达（走 SMB 验证同一套 Windows 账户）；445 关闭时只报告是否启用 NLA，不做猜测
 - HTTP(S) 只识别普通 HTML 表单与 Basic 认证：JS 渲染的登录页、验证码、多步认证（含 MFA）无法自动完成
+- 无线诊断在 Windows 11 24H2 及以上需要「精确位置」权限才能扫描与读当前连接（系统限制，提权无效）；未授权时只能看到网卡能力、无线电开关与已保存配置
 - 弱口令结论是「这一组口令是否有效」，不代表目标没有其它安全问题；反之「已试 N 组」也不等于安全，只是默认字典未命中

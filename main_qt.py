@@ -18,8 +18,9 @@ import threading
 import time
 from dataclasses import asdict
 
-from PySide6.QtCore import Qt, QThread, Signal, Slot, QObject, QTimer, QEvent
-from PySide6.QtGui import QColor, QFont, QIcon, QPalette, QAction, QActionGroup
+from PySide6.QtCore import Qt, QThread, Signal, Slot, QObject, QTimer, QEvent, QUrl
+from PySide6.QtGui import (QColor, QFont, QIcon, QPalette, QAction, QActionGroup,
+                           QDesktopServices)
 from PySide6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QGridLayout,
     QTabWidget, QLabel, QLineEdit, QSpinBox, QDoubleSpinBox, QCheckBox, QComboBox,
@@ -32,13 +33,13 @@ from PySide6.QtWidgets import (
 from app.utils import expand_targets, expand_ports, TargetParseError
 from app import (ping_engine, port_scanner, traceroute as trace_engine, dig_tool,
                  snmp_tool, oid_store, weakpass, fingerprint, report, protocol_detect,
-                 wmi_tool, syslog_engine, syslog_storage, theme, device_id)
+                 wmi_tool, syslog_engine, syslog_storage, theme, device_id, wlan_tool)
 from app.netifaces import local_networks
 from app.paths import app_root
 from app import i18n  # v10.13：界面多语言（中文/英文，跟随系统 + 手动切换）
 
 # 页签序号（Ping 结果可直接把在线 IP 送入扫描 / SNMP / WMI）
-TAB_PING, TAB_SCAN, TAB_TRACE, TAB_DIG, TAB_SNMP, TAB_WMI, TAB_SYSLOG = range(7)
+TAB_PING, TAB_SCAN, TAB_TRACE, TAB_DIG, TAB_SNMP, TAB_WMI, TAB_SYSLOG, TAB_WLAN = range(8)
 
 # Ping 执行方式：auto 在 Windows 上走原生 ICMP（无进程开销），失败自动回退系统 ping
 PING_ENGINE = "auto"
@@ -120,6 +121,7 @@ class WorkerSignals(QObject):
     weak_result = Signal(object, int, int)      # 弱口令结论, done, total
     snmp_batch = Signal(object, int)            # rows(list), count
     wmi_done = Signal(object)                   # WMI 查询结果 dict（含 columns/rows/error/elapsed）
+    wlan_done = Signal(object)                  # 无线体检结果 dict（适配器/能力/网络/配置）
     progress = Signal(int, int)                 # done, total
     finished = Signal(object, bool)             # result_summary, cancelled
     error = Signal(str)
@@ -426,6 +428,162 @@ class SyslogHistoryWorker(QThread):
             self.done.emit(self.store.query(**self.params))
         except Exception as exc:
             self.failed.emit(str(exc))
+
+
+_WLAN_FAILED = object()          # 单项查询失败的哨兵：与「成功但返回 None」区分
+
+
+def _empty_wlan_payload() -> dict:
+    """无线体检的初始结构，保证界面拿到的键一定齐全。"""
+    return {"adapters": [], "target": None, "capability": None, "radio": None,
+            "current": None, "networks": [], "bss": [], "profiles": [],
+            "denied": [], "warnings": [], "elapsed": 0.0}
+
+
+def _guard(payload: dict, label: str, fn, *args):
+    """执行单项查询，权限/普通错误分别记账，单项失败不影响其它项。
+
+    只写一个 except：WlanPermissionError 是 WlanError 的子类，
+    父子分两个 except 会被代码检查判成「父子异常同捕」。
+    """
+    try:
+        return fn(*args)
+    except wlan_tool.WlanError as exc:
+        if wlan_tool.is_permission_error(exc):
+            payload["denied"].append(label)
+        else:
+            payload["warnings"].append(
+                f"{label}：{wlan_tool.explain(exc.code)}（{exc.code}）")
+        return _WLAN_FAILED
+
+
+def _pick_adapter(adapters, guid: str):
+    """优先用界面选中的网卡；该网卡已拔出时退回第一块。"""
+    for item in adapters:
+        if item.guid == guid:
+            return item
+    return adapters[0] if adapters else None
+
+
+def _channel_by_ssid(bss_rows) -> dict:
+    """按信号最强的 AP 给 SSID 定信道，供周边网络表补列。"""
+    best = {}
+    for item in bss_rows:
+        ssid = item.get("ssid") or ""
+        if not ssid:
+            continue
+        if ssid not in best or item.get("rssi_dbm", -999) > best[ssid].get("rssi_dbm", -999):
+            best[ssid] = item
+    return {name: row.get("channel", 0) for name, row in best.items()}
+
+
+class WlanWorker(QThread):
+    """无线体检线程：一次采集网卡能力、无线电、当前连接、周边网络与配置审计。
+
+    WlanScan 只负责「触发」，系统要 2–4 秒才刷新列表，所以等待放在线程里做；
+    界面保持响应，取消时立刻退出，不把半截结果推回界面。句柄在线程内打开关闭，
+    不跨线程持有。
+    """
+
+    SCAN_WAIT_MS = 3200
+    SCAN_SLICE_MS = 200
+
+    def __init__(self, adapter_guid: str, do_scan: bool, parent=None):
+        super().__init__(parent)
+        self.adapter_guid = adapter_guid or ""
+        self.do_scan = do_scan
+        self.signals = WorkerSignals()
+        self._cancel_event = threading.Event()
+
+    def run(self):
+        """采集流程：句柄、单项查询、等待扫描都在本线程内完成。"""
+        payload = _empty_wlan_payload()
+        began = time.time()
+        try:
+            with wlan_tool.WlanSession() as session:
+                adapters = session.adapters()
+                payload["adapters"] = [asdict(a) for a in adapters]
+                target = _pick_adapter(adapters, self.adapter_guid)
+                if target is not None:
+                    payload["target"] = asdict(target)
+                    self._fill_basic(session, target.guid, payload)
+                    self._fill_scan(session, target.guid, payload)
+                    self._fill_profiles(session, target.guid, payload)
+        except wlan_tool.WlanError as exc:
+            payload["warnings"].append(
+                f"无线接口不可用：{wlan_tool.explain(exc.code)}（{exc.code}）")
+        except (OSError, ValueError) as exc:
+            payload["warnings"].append(f"无线体检异常：{exc}")
+        finally:
+            payload["elapsed"] = round(time.time() - began, 1)
+        if not self._cancel_event.is_set():
+            self.signals.wlan_done.emit(payload)
+
+    def _fill_basic(self, session, guid: str, payload: dict) -> None:
+        """采集网卡能力、无线电开关与当前连接。"""
+        cap = _guard(payload, "网卡能力", session.capability, guid)
+        if cap is not _WLAN_FAILED:
+            payload["capability"] = asdict(cap)
+        radio = _guard(payload, "无线电状态", session.radio, guid)
+        if radio is not _WLAN_FAILED:
+            payload["radio"] = asdict(radio)
+        # 未连接是常态（ERROR_INVALID_STATE），不能当成异常提示；
+        # 单个 except 里用 is_permission_error 分流，避免父子异常同捕
+        try:
+            payload["current"] = asdict(session.current(guid))
+        except wlan_tool.WlanError as exc:
+            if wlan_tool.is_permission_error(exc):
+                payload["denied"].append("当前连接")
+            elif exc.code != wlan_tool.ERROR_INVALID_STATE:
+                payload["warnings"].append(
+                    f"当前连接：{wlan_tool.explain(exc.code)}（{exc.code}）")
+
+    def _wait_scan(self) -> None:
+        """分段等待扫描结果刷新，取消时立即返回。"""
+        waited = 0
+        while waited < self.SCAN_WAIT_MS and not self._cancel_event.is_set():
+            self.msleep(self.SCAN_SLICE_MS)
+            waited += self.SCAN_SLICE_MS
+
+    def _fill_scan(self, session, guid: str, payload: dict) -> None:
+        """触发扫描并读取可用网络与 BSS 明细。"""
+        if not self.do_scan:
+            return
+        if _guard(payload, "扫描周边网络", session.scan, guid) is _WLAN_FAILED:
+            return
+        self._wait_scan()
+        if self._cancel_event.is_set():
+            return
+        nets = _guard(payload, "周边网络", session.networks, guid)
+        if nets is not _WLAN_FAILED:
+            payload["networks"] = [asdict(n) for n in nets]
+        bss = _guard(payload, "接入点明细", session.bss_list, guid)
+        if bss is not _WLAN_FAILED:
+            payload["bss"] = [asdict(b) for b in bss]
+
+    def _fill_profiles(self, session, guid: str, payload: dict) -> None:
+        """读取已保存配置并逐条做安全审计。"""
+        items = _guard(payload, "已保存配置", session.profiles, guid)
+        if items is _WLAN_FAILED:
+            return
+        rows = []
+        for item in items:
+            detail = _guard(payload, f"配置 {item.name}", session.profile_detail,
+                            guid, item.name)
+            if detail is _WLAN_FAILED:
+                rows.append({"name": item.name, "ssid": "", "authentication": "",
+                             "encryption": "", "connection_mode": "", "auto_connect": False,
+                             "group_policy": item.group_policy, "risks": ["配置读取失败"]})
+                continue
+            row = asdict(detail)
+            row["group_policy"] = item.group_policy
+            row["risks"] = detail.risky_reasons()
+            rows.append(row)
+        payload["profiles"] = rows
+
+    def stop(self):
+        """关窗时让等待循环尽快退出。"""
+        self._cancel_event.set()
 
 
 _NUMERIC_RE = re.compile(r"^-?\d{1,19}$")
@@ -2097,7 +2255,7 @@ class MainWindow(QMainWindow):
         super().__init__()
         i18n.ensure_init()              # v10.13：先解析语言，动态文案才能按当前语言生成
         ensure_titlebar_tint()
-        self.setWindowTitle("NetDiag v10.15.3 网络诊断工具")
+        self.setWindowTitle("NetDiag v10.16.0 网络诊断工具")
         self.setWindowIcon(_app_icon())
         self.setMinimumSize(980, 720)
         self.resize(1120, 820)
@@ -2147,6 +2305,10 @@ class MainWindow(QMainWindow):
         # v10.6.3：Syslog 监听地址支持选本机网卡。网卡枚举要跑 ipconfig（约 180ms），
         # 放到第一次切到该页签时再做，避免拖慢启动。
         self._syslog_nics_scanned = False
+        # v10.16：无线诊断。网卡枚举 + WlanScan 都要几百毫秒到数秒，同样等到
+        # 第一次切到该页签再做，不进启动路径。
+        self.wlan_worker = None
+        self._wlan_scanned = False
         # v10.8：界面配色。跟随系统时用定时器轮询注册表（读一次约 0.1ms），
         # 免得为这一件事引入额外的 Win32 事件钩子。
         self._theme_cfg = theme.load_config()
@@ -2237,7 +2399,7 @@ class MainWindow(QMainWindow):
             self.syslog_store.close()
         except Exception:
             LOG.debug("exception ignored", exc_info=True)
-        for name in ("worker", "trace_worker", "snmp_worker", "wmi_worker",
+        for name in ("worker", "trace_worker", "snmp_worker", "wmi_worker", "wlan_worker",
                      "scan_worker", "identify_worker", "vendor_db_worker"):
             worker = getattr(self, name, None)
             if worker is None:
@@ -2284,10 +2446,11 @@ class MainWindow(QMainWindow):
         tabs.addTab(self._snmp_panel(), "📊  SNMP")
         tabs.addTab(self._wmi_panel(), "🖥️  WMI 查询")
         tabs.addTab(self._syslog_panel(), "📥  Syslog 服务")
+        tabs.addTab(self._wlan_panel(), "📶  无线诊断")
         self.tabs = tabs
         tabs.currentChanged.connect(self._on_tab_changed)
 
-        foot = QLabel("NetDiag v10.15.3 · 本地运行，诊断数据不上传 · 端口/弱口令/指纹 + WMI + Syslog 收集预警")
+        foot = QLabel("NetDiag v10.16.0 · 本地运行，诊断数据不上传 · 端口/弱口令/指纹 + WMI + Syslog + 无线体检")
         foot.setAlignment(Qt.AlignCenter)
         style_widget(foot, "color:#9aa79e;font-size:11px;padding:6px;")
 
@@ -3151,6 +3314,275 @@ class MainWindow(QMainWindow):
         sl.addWidget(self.wmi_table)
         lay.addWidget(stat, 1)
         return w
+
+    # ---------- 无线诊断面板（v10.16） ----------
+    def _wlan_panel(self):
+        page = QWidget()
+        lay = QVBoxLayout(page)
+        lay.setContentsMargins(14, 14, 14, 14)
+
+        bar = QHBoxLayout()
+        self.wlan_banner = QLabel("正在初始化无线诊断…")
+        self.wlan_banner.setWordWrap(True)
+        # 横幅里会拼异常信息，按纯文本渲染，避免其中 '<' 被当成富文本标签
+        self.wlan_banner.setTextFormat(Qt.PlainText)
+        self.wlan_banner.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        bar.addWidget(self.wlan_banner, 1)
+        self.wlan_loc_btn = QPushButton("打开位置设置")
+        self.wlan_loc_btn.setObjectName("preset")
+        self.wlan_loc_btn.setToolTip("Windows 11 24H2 起，周边扫描需要「精确位置」权限")
+        self.wlan_loc_btn.clicked.connect(self._open_location_settings)
+        self.wlan_loc_btn.hide()
+        bar.addWidget(self.wlan_loc_btn)
+        lay.addLayout(bar)
+
+        lay.addWidget(self._wlan_control_card())
+        lay.addWidget(self._wlan_status_card())
+        lay.addWidget(self._wlan_result_box(), 1)
+
+        self.wlan_page = page     # 供页签切换时判断是否首次进入
+        return page
+
+    def _wlan_control_card(self):
+        card = QGroupBox("无线适配器")
+        g = QGridLayout(card)
+        g.setSpacing(10)
+        g.addWidget(QLabel("选择网卡"), 0, 0)
+        self.wlan_adapter = QComboBox()
+        self.wlan_adapter.setMinimumWidth(320)
+        self.wlan_adapter.currentIndexChanged.connect(self._on_wlan_adapter_picked)
+        g.addWidget(self.wlan_adapter, 0, 1, 1, 3)
+
+        self.wlan_run = QPushButton("立即检测")
+        self.wlan_run.setObjectName("run")
+        self.wlan_run.clicked.connect(self._start_wlan)
+        g.addWidget(self.wlan_run, 0, 4)
+
+        self.wlan_scan_check = QCheckBox("同时扫描周边网络（需位置权限）")
+        self.wlan_scan_check.setChecked(True)
+        self.wlan_scan_check.setToolTip(
+            "关闭后只做免权限体检：网卡能力、无线电开关、已保存配置审计。\n"
+            "扫描会触发 WlanScan，系统需要约 3 秒刷新列表。")
+        g.addWidget(self.wlan_scan_check, 1, 1, 1, 2)
+
+        self.wlan_export = QPushButton("导出结果")
+        self.wlan_export.setObjectName("preset")
+        self.wlan_export.setEnabled(False)
+        self.wlan_export.clicked.connect(self._export_wlan)
+        g.addWidget(self.wlan_export, 1, 4)
+
+        hint = QLabel("只读检测：不改配置、不连网络、数据不上传")
+        style_widget(hint, "color:#9aa79e;font-size:11px;")
+        g.addWidget(hint, 2, 1, 1, 4)
+        return card
+
+    def _wlan_status_card(self):
+        card = QGroupBox("适配器体检")
+        lay = QVBoxLayout(card)
+        self.wlan_status = QLabel("尚未检测")
+        self.wlan_status.setWordWrap(True)
+        self.wlan_status.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        lay.addWidget(self.wlan_status)
+        return card
+
+    def _wlan_result_box(self):
+        box = QGroupBox("检测结果")
+        lay = QVBoxLayout(box)
+        inner = QTabWidget()
+        self.wlan_net_table = self._make_table(
+            ["SSID", "信号(dBm)", "质量", "信道", "物理层", "加密", "已保存", "可连接"],
+            [220, 90, 70, 60, 110, 150, 70, 70], stretch_col=0)
+        inner.addTab(self.wlan_net_table, "周边网络")
+        self.wlan_bss_table = self._make_table(
+            ["SSID", "BSSID", "信号(dBm)", "质量", "信道", "物理层"],
+            [200, 160, 90, 70, 60, 110], stretch_col=0)
+        inner.addTab(self.wlan_bss_table, "接入点(BSS)")
+        self.wlan_prof_table = self._make_table(
+            ["配置名", "SSID", "认证", "加密", "连接模式", "自动连接", "风险"],
+            [180, 180, 110, 110, 100, 80, 220], stretch_col=6)
+        inner.addTab(self.wlan_prof_table, "已保存配置")
+        self.wlan_inner = inner
+        lay.addWidget(inner)
+        return box
+
+    def _open_location_settings(self):
+        """跳系统定位设置页，不代替用户改隐私开关。"""
+        QDesktopServices.openUrl(QUrl("ms-settings:privacy-location"))
+
+    def _on_wlan_adapter_picked(self, _index: int):
+        """切换网卡后重测：能力与无线电状态都是按网卡查的。"""
+        if self._wlan_scanned:
+            self._start_wlan()
+
+    def _start_wlan(self):
+        if self.wlan_worker and self.wlan_worker.isRunning():
+            return
+        guid = self.wlan_adapter.currentData() or ""
+        do_scan = self.wlan_scan_check.isChecked()
+        self.wlan_run.setEnabled(False)
+        self.wlan_status.setText(
+            "正在检测无线适配器…" + ("（含周边扫描，约 3 秒）" if do_scan else ""))
+        self.wlan_worker = WlanWorker(guid, do_scan, self)
+        self.wlan_worker.signals.wlan_done.connect(self._on_wlan_done)
+        self.wlan_worker.start()
+
+    @Slot(object)
+    def _on_wlan_done(self, data):
+        self.wlan_run.setEnabled(True)
+        adapters = data.get("adapters") or []
+        self._wlan_fill_adapters(adapters)
+        self._wlan_show_banner(data)
+        self._wlan_show_status(data)
+        bss_rows = data.get("bss") or []
+        self._wlan_fill_networks(data.get("networks") or [], bss_rows)
+        self._wlan_fill_bss(bss_rows)
+        self._wlan_fill_profiles(data.get("profiles") or [])
+        # 三个子页签任一有内容就允许导出：只有周边网络（无 BSS 权限）时也要能导。
+        self.wlan_export.setEnabled(
+            bool(bss_rows or data.get("networks") or data.get("profiles")))
+
+    def _wlan_fill_adapters(self, adapters):
+        """重建网卡下拉；blockSignals 避免重建时触发一次多余检测。"""
+        keep = self.wlan_adapter.currentData() or ""
+        self.wlan_adapter.blockSignals(True)
+        self.wlan_adapter.clear()
+        for item in adapters:
+            text = f"{item.get('description', '')}（{item.get('state_text', '')}）"
+            self.wlan_adapter.addItem(text, item.get("guid", ""))
+        if adapters:
+            idx = self.wlan_adapter.findData(keep)
+            self.wlan_adapter.setCurrentIndex(idx if idx >= 0 else 0)
+        self.wlan_adapter.blockSignals(False)
+        self.wlan_adapter.setEnabled(bool(adapters))
+
+    def _wlan_show_banner(self, data):
+        """按「无硬件 / 权限被拦 / 正常」三种情况给出顶部结论。"""
+        p = theme.current()
+        adapters = data.get("adapters") or []
+        denied = sorted(set(data.get("denied") or []))
+        warnings = data.get("warnings") or []
+        if not adapters:
+            text = "未检测到无线网卡：本机可能没有 Wi-Fi 硬件，或在设备管理器中被禁用。"
+            color = p["bad_fg"]
+            self.wlan_loc_btn.hide()
+        elif denied:
+            blocked = "、".join(denied)
+            text = (f"以下项目被系统拦截：{blocked}。Windows 11 24H2 起，周边扫描与"
+                    "当前连接查询需要「精确位置」权限；开启后重新检测即可，其余项目不受影响。")
+            color = p["warn_fg"]
+            self.wlan_loc_btn.show()
+        else:
+            text = f"检测完成，用时 {data.get('elapsed', 0)} 秒"
+            if warnings:
+                text += "；" + "；".join(warnings[:3])
+            color = p["ok_fg"] if not warnings else p["warn_fg"]
+            self.wlan_loc_btn.hide()
+        style_widget(self.wlan_banner, f"padding:8px;border-radius:6px;color:{color};")
+        self.wlan_banner.setText(text)
+
+    def _wlan_show_status(self, data):
+        """适配器能力与当前连接：能拿到的就显示，拿不到的明确标注。"""
+        target = data.get("target")
+        if not target:
+            self.wlan_status.setText("未检测到无线网卡。")
+            return
+        p = theme.current()
+        cap = data.get("capability") or {}
+        radio = data.get("radio") or {}
+        current = data.get("current") or {}
+        phy_names = cap.get("phy_names") or []
+        five_g = "支持" if any(n in wlan_tool.MODERN_PHYS for n in phy_names) else "不支持"
+        first = [("网卡", target.get("description", "")),
+                 ("接口状态", target.get("state_text", "")),
+                 ("物理层", "、".join(phy_names) or "未取到"),
+                 ("5G / Wi-Fi 6", five_g),
+                 ("无线电", f"硬件 {radio.get('hardware', '?')} / 软件 {radio.get('software', '?')}")]
+        # 整行同色：断开/无线电关闭用告警色，避免「已断开」仍显示成绿色
+        state_color = p["ok_fg"]
+        radio_off = "关" in (radio.get("hardware", ""), radio.get("software", ""))
+        if "断开" in str(target.get("state_text", "")) or radio_off:
+            state_color = p["warn_fg"]
+        parts = [stats_html(first, {"muted": p["muted"], "ok_fg": state_color})]
+        if current.get("ssid"):
+            quality = int(current.get("quality") or 0)
+            second = [("当前 SSID", current.get("ssid")),
+                      ("BSSID", current.get("bssid", "")),
+                      ("物理层", current.get("phy", "")),
+                      ("信号", f"{wlan_tool.quality_to_dbm(quality)} dBm（质量 {quality}%）"),
+                      ("速率", f"{current.get('rx_mbps', 0)} / {current.get('tx_mbps', 0)} Mbps")]
+            parts.append(stats_html(second))
+        elif data.get("denied") and "当前连接" in data["denied"]:
+            parts.append(f'<font color="{p["muted"]}">当前连接：被位置权限拦截</font>')
+        else:
+            parts.append(f'<font color="{p["muted"]}">当前未连接任何无线网络</font>')
+        self.wlan_status.setText("<br>".join(parts))
+
+    def _wlan_fill_networks(self, nets, bss_rows):
+        channels = _channel_by_ssid(bss_rows)
+        table = self.wlan_net_table
+        table.setSortingEnabled(False)
+        table.setRowCount(len(nets))
+        for row, item in enumerate(nets):
+            quality = int(item.get("quality") or 0)
+            dbm = wlan_tool.quality_to_dbm(quality)
+            values = [item.get("ssid", ""), dbm, f"{quality}%",
+                      channels.get(item.get("ssid", ""), ""),
+                      item.get("phy", ""), item.get("security", ""),
+                      item.get("profile_hint", ""),
+                      "是" if item.get("connectable") else "否"]
+            for col, value in enumerate(values):
+                cell = QTableWidgetItem(str(value))
+                if col in (1, 2, 3):
+                    cell.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
+                table.setItem(row, col, cell)
+        table.setSortingEnabled(True)
+
+    def _wlan_fill_bss(self, rows):
+        table = self.wlan_bss_table
+        table.setSortingEnabled(False)
+        table.setRowCount(len(rows))
+        for row, item in enumerate(rows):
+            values = [item.get("ssid") or "（隐藏）", item.get("bssid", ""),
+                      item.get("rssi_dbm", 0), f"{item.get('quality', 0)}%",
+                      item.get("channel", 0), item.get("phy", "")]
+            for col, value in enumerate(values):
+                cell = QTableWidgetItem(str(value))
+                if col in (2, 3, 4):
+                    cell.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
+                table.setItem(row, col, cell)
+        table.setSortingEnabled(True)
+
+    def _wlan_fill_profiles(self, rows):
+        table = self.wlan_prof_table
+        table.setSortingEnabled(False)
+        table.setRowCount(len(rows))
+        bad = QColor(theme.current()["bad_fg"])
+        for row, item in enumerate(rows):
+            risks = item.get("risks") or []
+            values = [item.get("name", ""), item.get("ssid", ""),
+                      item.get("authentication", ""), item.get("encryption", ""),
+                      item.get("connection_mode", ""),
+                      "是" if item.get("auto_connect") else "否",
+                      "；".join(risks) if risks else "—"]
+            for col, value in enumerate(values):
+                cell = QTableWidgetItem(str(value))
+                if col == 6 and risks:
+                    cell.setForeground(bad)
+                    cell.setToolTip("；".join(risks))
+                table.setItem(row, col, cell)
+        table.setSortingEnabled(True)
+
+    def _export_wlan(self):
+        """按当前子页签导出对应表格，沿用统一的 CSV/JSON 导出。"""
+        idx = max(0, min(self.wlan_inner.currentIndex(), 2))
+        table, kind, title = [
+            (self.wlan_net_table, "wlan_network", "无线周边网络"),
+            (self.wlan_bss_table, "wlan_bss", "无线接入点明细"),
+            (self.wlan_prof_table, "wlan_profile", "无线已保存配置审计"),
+        ][idx]
+        self._export_table(kind, title, table, {
+            "网卡": self.wlan_adapter.currentText(),
+            "结论": self.wlan_banner.text()})
 
     # ---------- Syslog 服务器面板（v10.5） ----------
     def _syslog_panel(self):
@@ -4186,12 +4618,16 @@ class MainWindow(QMainWindow):
     # ---- v10.6.3：Syslog 监听地址支持本机网卡 ----
     @Slot(int)
     def _on_tab_changed(self, index: int):
-        """首次进入 Syslog 页签时枚举网卡（ipconfig 约 180ms，不放在启动路径上）。"""
-        page = getattr(self, "syslog_page", None)
-        if page is None or self.tabs.widget(index) is not page:
-            return
-        if not self._syslog_nics_scanned:
+        """按需加载：Syslog 首次进入才枚举网卡，无线页首次进入才做体检。
+
+        ipconfig 约 180ms、无线扫描要等 3 秒，都不适合放在启动路径上。
+        """
+        current = self.tabs.widget(index)
+        if current is getattr(self, "syslog_page", None) and not self._syslog_nics_scanned:
             self._refresh_syslog_nics()
+        if current is getattr(self, "wlan_page", None) and not self._wlan_scanned:
+            self._wlan_scanned = True
+            self._start_wlan()
 
     def _syslog_bind_addr(self) -> str:
         """当前要绑定的地址；手动输入非法时返回空串，由调用方提示。

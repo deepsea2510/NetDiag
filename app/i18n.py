@@ -42,10 +42,10 @@ LANG_NAMES = {
 # 键 = 界面中文原文（与源码字面量一致），值 = English。
 _EN: dict[str, str] = {
     # 主窗口
-    "NetDiag v10.15.3 网络诊断工具": "NetDiag v10.15.3 Network Diagnostics",
-    "NetDiag v10.15.3 · 本地运行，诊断数据不上传 · 端口/弱口令/指纹 + WMI + Syslog 收集预警":
-        "NetDiag v10.15.3 · Runs locally, diagnostics never leave this machine · "
-        "Port/weak-cred/fingerprint + WMI + Syslog collection & alerting",
+    "NetDiag v10.16.0 网络诊断工具": "NetDiag v10.16.0 Network Diagnostics",
+    "NetDiag v10.16.0 · 本地运行，诊断数据不上传 · 端口/弱口令/指纹 + WMI + Syslog + 无线体检":
+        "NetDiag v10.16.0 · Runs locally, diagnostics never leave this machine · "
+        "Port/weak-cred/fingerprint + WMI + Syslog + Wi-Fi checkup",
     # 标签页
     "📡  Ping 诊断": "📡  Ping",
     "🔍  端口扫描": "🔍  Port Scan",
@@ -879,6 +879,44 @@ _EXTRA_EN.update({
     "空口令": "(empty password)",
     "首页": "home page",
     "{}（{}）": "{} ({})",
+})
+
+# v10.16 无线诊断面板：静态文案全部进字典；动态结论（拦截项、信号值、用时）
+# 是按运行结果拼出来的，归属已知限制——切到英文后仍显示中文原句。
+_EXTRA_EN.update({
+    "📶  无线诊断": "📶  Wi-Fi",
+    "打开位置设置": "Location settings",
+    "Windows 11 24H2 起，周边扫描需要「精确位置」权限":
+        "Since Windows 11 24H2, scanning nearby networks needs the Precise location "
+        "permission",
+    "无线适配器": "Wireless Adapter",
+    "选择网卡": "Adapter",
+    "立即检测": "Run Check",
+    "同时扫描周边网络（需位置权限）": "Also scan nearby networks (needs location)",
+    "关闭后只做免权限体检：网卡能力、无线电开关、已保存配置审计。\n"
+    "扫描会触发 WlanScan，系统需要约 3 秒刷新列表。":
+        "When off, only the permission-free checks run: adapter capability, radio "
+        "state and saved-profile audit.\n"
+        "Scanning triggers WlanScan; Windows needs about 3 seconds to refresh the list.",
+    "只读检测：不改配置、不连网络、数据不上传":
+        "Read-only: changes no settings, joins no network, uploads nothing",
+    "适配器体检": "Adapter Health",
+    "尚未检测": "Not checked yet",
+    "检测结果": "Results",
+    "周边网络": "Nearby Networks",
+    "接入点(BSS)": "Access Points (BSS)",
+    "已保存配置": "Saved Profiles",
+    "信号(dBm)": "Signal (dBm)",
+    "质量": "Quality",
+    "信道": "Channel",
+    "物理层": "PHY",
+    "加密": "Cipher",
+    "可连接": "Connectable",
+    "配置名": "Profile",
+    "认证": "Auth",
+    "连接模式": "Mode",
+    "自动连接": "Auto-join",
+    "风险": "Risk",
 })
 
 _EN.update(_EXTRA_EN)
