@@ -2280,7 +2280,7 @@ class MainWindow(QMainWindow):
         super().__init__()
         i18n.ensure_init()              # v10.13：先解析语言，动态文案才能按当前语言生成
         ensure_titlebar_tint()
-        self.setWindowTitle("NetDiag v10.17.2 网络诊断工具")
+        self.setWindowTitle("NetDiag v10.17.3 网络诊断工具")
         self.setWindowIcon(_app_icon())
         self.setMinimumSize(980, 720)
         self.resize(1120, 820)
@@ -2489,7 +2489,7 @@ class MainWindow(QMainWindow):
         self.tabs = tabs
         tabs.currentChanged.connect(self._on_tab_changed)
 
-        foot = QLabel("NetDiag v10.17.2 · 本地运行，诊断数据不上传 · 端口/弱口令/指纹 + WMI + Syslog + 无线体检")
+        foot = QLabel("NetDiag v10.17.3 · 本地运行，诊断数据不上传 · 端口/弱口令/指纹 + WMI + Syslog + 无线体检")
         foot.setAlignment(Qt.AlignCenter)
         style_widget(foot, "color:#9aa79e;font-size:11px;padding:6px;")
 
@@ -3459,7 +3459,7 @@ class MainWindow(QMainWindow):
             ["配置名", "SSID", "认证", "加密", "连接模式", "自动连接", "风险"],
             [180, 180, 110, 110, 100, 80, 220], stretch_col=6)
         inner.addTab(self.wlan_prof_table, "已保存配置")
-        # v10.17.2：表格固定约 9 行（9×30 + 表头 + 边框）。原来的
+        # v10.17.1：表格固定约 9 行（9×30 + 表头 + 边框）。原来的
         # 「给多少占多少」（Ignored + min 130）在 1080p 上只剩 2 行半，
         # 行一多就得在表内反复滚；改成固定高度后图与表都不再随窗口跳动，
         # 窗口不够高时由外层滚动区接管。

@@ -32,8 +32,8 @@ SCORE_SPAN_DB = 30.0
 
 
 # ---------------------------------------------------------------- 频率映射
-def _channels_of(band: str) -> List[int]:
-    """该频段的合法信道号列表。"""
+def channels_of(band: str) -> List[int]:
+    """该频段的合法信道号列表（公开：绘图与测试都要枚举）。"""
     if band == BAND_24:
         return list(range(1, 15))
     if band == BAND_5:
@@ -81,7 +81,7 @@ def band_of_frequency(khz: int) -> str:
 def channels_in_range(band: str, xmin: float, xmax: float) -> List[int]:
     """落在绘图区间内的信道号。"""
     out = []
-    for ch in _channels_of(band):
+    for ch in channels_of(band):
         mhz = channel_to_frequency(ch, band) / 1000.0
         if xmin <= mhz <= xmax:
             out.append(ch)

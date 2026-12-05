@@ -1,4 +1,4 @@
-# NetDiag 网络诊断工具 v10.17.2
+# NetDiag 网络诊断工具 v10.17.3
 
 本地运行的网络诊断桌面工具（PySide6 原生 GUI）：原生 ICMP 批量 Ping、端口扫描、协议指纹识别、弱口令/未授权访问自查（默认关闭）、路由跟踪、DNS、SNMP v1-v3、WMI 只读查询、Syslog 服务、无线（WLAN）体检。界面支持**中英双语**，跟随系统语言自动适配，也可在菜单手动切换。
 
@@ -97,7 +97,8 @@
 - `v10.17.0`：**无线信道占用图与干扰评分**。新增 `app/wlan_spectrum.py`（纯数据：`channel_to_frequency` / `channel_width_from_ies` / `channel_load_dbm` / `load_score` / `band_summary` / `spectrum_model`）与 `app/spectrum_view.py`（`QPainter` 自绘控件），不引入 QtCharts。带宽取自 IE：HT Operation(61) 的 STA Channel Width 位是 **bit2(0x04)**（此前按 0x03 判断会让全部 AP 记成 20 MHz）、VHT Operation(192) 的 chw/seg0 换算出 80 / 160 与中心频点；HE 的 6 GHz Operation 尚未解析，6E 接入点带宽按 20 MHz 计（后续版本补）。干扰分按频谱重叠折算功率后相加，不再按 `|Δ信道| ≤ 4` 计数（旧法把不相邻的 80 MHz AP 也算成邻居）；建议信道按各信道单算得分，避免 `scores.get(ch, 0)` 把没被占用的低信道误判为「畅通」。同时修掉正向映射：5G 4910–4995 会算出负数信道、6G ch2 落不到频点。界面加「显示频谱图 / 导出 PNG」，收起时 `setFixedHeight(0)` + `updateGeometry()`，整页套 `QScrollArea`。
 - `v10.17.1`：**无线页改为手动检测、结果表固定 9 行**。切到「📶 无线诊断」不再自动发起体检（原实现首次进页签就跑一轮，3 秒扫描 + 一次位置权限申请，用户可能只是想看看上次结果），网卡下拉未检测前禁用并带「点『立即检测』后列出本机无线网卡」提示，检测完成后才放出列表；切换网卡也不再自动重测，只提示「点『立即检测』按新网卡重新体检」。结果区表格由「给多少占多少」（`Ignored` + 最小 130px，1080p 上只剩 2 行半）改为固定 320px，稳定可见 9 行；窗口不够高时由外层 `QScrollArea` 滚动，收起频谱图后 1080p 下刚好一屏放下。
 - `v10.17.2`：**网卡列表不再等检测**。上一版把网卡下拉锁到检测之后，结果变成「不点检测就没法选网卡」。改为进页面先单独枚举网卡（`WlanAdaptersWorker`，一次 `WlanEnumInterfaces`，实测 0.08 秒、免位置权限、不触发 `WlanScan`），列表到手即可选，体检仍由「立即检测」触发；枚举失败或无网卡时横幅直接给结论。
-- 当前根目录为 **v10.17.2（发行版）**：含图标、指纹规则、WMI/Syslog 引擎与安全加固、WMI 远程 DCOM 修复、WMI 结果列宽自适应、Syslog 网卡监听、四模式界面配色、Ping 结果直通三处目标、Syslog 多后端存储与归档、外部库初始化脚本向导与连接预检、内置库分片与全模式历史查询、中英双语界面、Ping 结果厂商与系统识别、无线（WLAN）体检、便携 zip 与 exe 安装包（含卸载器）
+- `v10.17.3`：**CodeCheck 3 条告警归零**。CodeCheck 不解析 `# pylint: disable=` / `# noqa`，只能改代码：`test_spectrum.py` 直接调 `spec._channels_of()` 属受保护成员访问，把该函数提为公开的 `channels_of()`（`channels_in_range()` 同步改调用）；`assertTrue(khz > 0)` 换成语义更准的 `assertGreater(khz, 0)`；`app/wlan_scan.py` 排序键 `best[r["ssid"]]` 在字段缺失时会抛 `KeyError`，改走 `best.get(..., -200)`，同行字段读取一并改 `.get()`。回归 263 例全过，`merge_scan` 排序结果不变。
+- 当前根目录为 **v10.17.3（发行版）**：含图标、指纹规则、WMI/Syslog 引擎与安全加固、WMI 远程 DCOM 修复、WMI 结果列宽自适应、Syslog 网卡监听、四模式界面配色、Ping 结果直通三处目标、Syslog 多后端存储与归档、外部库初始化脚本向导与连接预检、内置库分片与全模式历史查询、中英双语界面、Ping 结果厂商与系统识别、无线（WLAN）体检、便携 zip 与 exe 安装包（含卸载器）
 
 ## 运行
 
@@ -575,14 +576,14 @@ PyInstaller 已把图标写进 exe，快捷方式直接用 exe 的图标即可�
 双击 `dist/refresh-icon-cache.bat` 重建缓存（会重启资源管理器，不动任何文件）；
 不想重启就用新文件名跑一次（缓存键随路径变化），图标会立刻变新。
 
-## 分发方式（v10.17.2）
+## 分发方式（v10.17.3）
 
-`dist/` 下两个 10.17.2 产物，选一个用：
+`dist/` 下两个 10.17.3 产物，选一个用：
 
 | 产物 | 大小 | 适用 |
 |---|---|---|
-| `NetDiagSetup-10.17.2.exe` | 约 72 MB | 给同事装到自己电脑：双击 → 默认装到 `C://Program Files\NetDiag`（弹一次 UAC），自动建快捷方式、可卸载 |
-| `NetDiag_v10.17.2_portable.zip` | 约 58 MB | 拷到 U 盘 / 共享盘：解压出 `NetDiag` 文件夹，双击 `NetDiag.exe` 就能跑 |
+| `NetDiagSetup-10.17.3.exe` | 约 72 MB | 给同事装到自己电脑：双击 → 默认装到 `C://Program Files\NetDiag`（弹一次 UAC），自动建快捷方式、可卸载 |
+| `NetDiag_v10.17.3_portable.zip` | 约 58 MB | 拷到 U 盘 / 共享盘：解压出 `NetDiag` 文件夹，双击 `NetDiag.exe` 就能跑 |
 
 ### 便携版
 
@@ -614,7 +615,7 @@ NetDiag\
 命令行参数（批量部署用）：
 
 ```bat
-NetDiagSetup-10.17.2.exe /S /D="D:\Tools\NetDiag" /NORUN
+NetDiagSetup-10.17.3.exe /S /D="D:\Tools\NetDiag" /NORUN
 ```
 
 | 参数 | 说明 |
@@ -644,7 +645,7 @@ python tools/build_release.py     # 生成 build/payload.zip、安装包与便�
 
 ```
 netdiag/
-├── main_qt.py               # v10.17.2 PySide6 原生 GUI 入口
+├── main_qt.py               # v10.17.3 PySide6 原生 GUI 入口
 ├── test_theme.py            # 配色单元测试（令牌 / 解析 / 配置 / QSS）
 ├── test_theme_gui.py        # 换肤联动测试（离屏，验证样式与表格重上色）
 ├── test_weakpass.py         # 弱口令探测的协议级自测（本地模拟服务端）

@@ -68,6 +68,8 @@ def merge_scan(networks: List[dict], bss_rows: List[dict]) -> List[dict]:
     # 同一 SSID 的多个 AP 排在一起，组间按最强信号降序
     best = {}
     for row in rows:
-        best[row["ssid"]] = max(best.get(row["ssid"], -200), row["rssi_dbm"])
-    rows.sort(key=lambda r: (-best[r["ssid"]], -r["rssi_dbm"], r["bssid"]))
+        ssid = row.get("ssid", "")
+        best[ssid] = max(best.get(ssid, -200), row.get("rssi_dbm", -200))
+    rows.sort(key=lambda r: (-best.get(r.get("ssid", ""), -200),
+                             -r.get("rssi_dbm", -200), r.get("bssid", "")))
     return rows

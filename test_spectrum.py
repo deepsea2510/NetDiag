@@ -21,9 +21,9 @@ class TestFrequencyMapping(unittest.TestCase):
 
     def test_round_trip_all_bands(self):
         for band in spec.BAND_ORDER:
-            for channel in spec._channels_of(band):          # noqa: SLF001
+            for channel in spec.channels_of(band):
                 khz = spec.channel_to_frequency(channel, band)
-                self.assertTrue(khz > 0, (band, channel))
+                self.assertGreater(khz, 0, (band, channel))
                 self.assertEqual(wt.frequency_to_channel(khz), channel, (band, channel))
 
     def test_24g_known_values(self):

@@ -2,6 +2,21 @@
 
 本文件记录 NetDiag 各版本的重要变更，格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本按时间倒序排列。
 
+## [v10.17.3] - 2026-12-06
+
+### 修复（Gitee CodeCheck 3 条告警归零）
+CodeCheck 不解析 `# pylint: disable=` / `# noqa`（v10.15.3 已确认），只能改代码本身：
+
+- **受保护成员访问**（`test_spectrum.py`）：测试里直接调 `spec._channels_of()`，把该函数提为公开的 `channels_of()`（绘图侧 `channels_in_range()` 同步改调用），删掉那条无效的 `# noqa: SLF001`。
+- **断言选型不当**（`test_spectrum.py`）：`assertTrue(khz > 0, ...)` 改为 `assertGreater(khz, 0, ...)`，失败时能直接给出实际频点而不是只报 False。
+- **字典直接下标**（`app/wlan_scan.py`）：排序键 `best[r["ssid"]]` 在 SSID 缺失时会抛 `KeyError`，改为 `best.get(..., -200)`；同行字段读取一并改 `.get()`，缺字段不再中断整表排序。
+
+### 验证
+- 回归 263 例全过；改动前后 `merge_scan` 的输出顺序与内容一致。
+- 本地 `pylint` 对 `wlan_spectrum` / `wlan_scan` / `test_spectrum` 无 W0212 与断言类告警；`pycodestyle` 0 条。
+
+[v10.17.3]: https://github.com/deepsea2510/NetDiag/releases/tag/v10.17.3
+
 ## [v10.17.2] - 2026-12-05
 
 ### 修复（不点检测就无法选网卡）
