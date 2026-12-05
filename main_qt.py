@@ -33,7 +33,8 @@ from PySide6.QtWidgets import (
 from app.utils import expand_targets, expand_ports, TargetParseError
 from app import (ping_engine, port_scanner, traceroute as trace_engine, dig_tool,
                  snmp_tool, oid_store, weakpass, fingerprint, report, protocol_detect,
-                 wmi_tool, syslog_engine, syslog_storage, theme, device_id, wlan_tool)
+                 wmi_tool, syslog_engine, syslog_storage, theme, device_id, wlan_tool,
+                 wlan_scan)
 from app.netifaces import local_networks
 from app.paths import app_root
 from app import i18n  # v10.13：界面多语言（中文/英文，跟随系统 + 手动切换）
@@ -469,18 +470,6 @@ def _pick_adapter(adapters, guid: str):
     return adapters[0] if adapters else None
 
 
-def _channel_by_ssid(bss_rows) -> dict:
-    """按信号最强的 AP 给 SSID 定信道，供周边网络表补列。"""
-    best = {}
-    for item in bss_rows:
-        ssid = item.get("ssid") or ""
-        if not ssid:
-            continue
-        if ssid not in best or item.get("rssi_dbm", -999) > best[ssid].get("rssi_dbm", -999):
-            best[ssid] = item
-    return {name: row.get("channel", 0) for name, row in best.items()}
-
-
 class WlanWorker(QThread):
     """无线体检线程：一次采集网卡能力、无线电、当前连接、周边网络与配置审计。
 
@@ -593,6 +582,11 @@ class WlanWorker(QThread):
 
 
 _NUMERIC_RE = re.compile(r"^-?\d{1,19}$")
+
+
+def _tr_security(text: str) -> str:
+    """「认证/加密」组合串逐段翻译：整串在字典里查不到。"""
+    return "/".join(i18n.tr(part) for part in (text or "").split("/"))
 
 
 def looks_numeric(text: str) -> bool:
@@ -2261,7 +2255,7 @@ class MainWindow(QMainWindow):
         super().__init__()
         i18n.ensure_init()              # v10.13：先解析语言，动态文案才能按当前语言生成
         ensure_titlebar_tint()
-        self.setWindowTitle("NetDiag v10.16.1 网络诊断工具")
+        self.setWindowTitle("NetDiag v10.16.2 网络诊断工具")
         self.setWindowIcon(_app_icon())
         self.setMinimumSize(980, 720)
         self.resize(1120, 820)
@@ -2457,7 +2451,7 @@ class MainWindow(QMainWindow):
         self.tabs = tabs
         tabs.currentChanged.connect(self._on_tab_changed)
 
-        foot = QLabel("NetDiag v10.16.1 · 本地运行，诊断数据不上传 · 端口/弱口令/指纹 + WMI + Syslog + 无线体检")
+        foot = QLabel("NetDiag v10.16.2 · 本地运行，诊断数据不上传 · 端口/弱口令/指纹 + WMI + Syslog + 无线体检")
         foot.setAlignment(Qt.AlignCenter)
         style_widget(foot, "color:#9aa79e;font-size:11px;padding:6px;")
 
@@ -3396,14 +3390,12 @@ class MainWindow(QMainWindow):
         box = QGroupBox("检测结果")
         lay = QVBoxLayout(box)
         inner = QTabWidget()
-        self.wlan_net_table = self._make_table(
-            ["SSID", "信号(dBm)", "质量", "信道", "物理层", "加密", "已保存", "可连接"],
-            [220, 90, 70, 60, 110, 150, 70, 70], stretch_col=0)
-        inner.addTab(self.wlan_net_table, "周边网络")
-        self.wlan_bss_table = self._make_table(
-            ["SSID", "BSSID", "信号(dBm)", "质量", "信道", "物理层"],
-            [200, 160, 90, 70, 60, 110], stretch_col=0)
-        inner.addTab(self.wlan_bss_table, "接入点(BSS)")
+        # 周边网络与 BSS 是同一轮扫描的两个视角，合成一张表：一行一个接入点，
+        # 加密/已保存/可连接按 SSID 从可用网络列表关联过来。
+        self.wlan_scan_table = self._make_table(
+            ["SSID", "BSSID", "信号(dBm)", "质量(%)", "信道", "物理层", "加密", "已保存", "可连接"],
+            [190, 150, 90, 80, 60, 110, 150, 70, 70], stretch_col=0)
+        inner.addTab(self.wlan_scan_table, "扫描结果")
         self.wlan_prof_table = self._make_table(
             ["配置名", "SSID", "认证", "加密", "连接模式", "自动连接", "风险"],
             [180, 180, 110, 110, 100, 80, 220], stretch_col=6)
@@ -3456,13 +3448,12 @@ class MainWindow(QMainWindow):
         self._wlan_fill_adapters(adapters)
         self._wlan_show_banner(data)
         self._wlan_show_status(data)
-        bss_rows = data.get("bss") or []
-        self._wlan_fill_networks(data.get("networks") or [], bss_rows)
-        self._wlan_fill_bss(bss_rows)
+        scan_rows = wlan_scan.merge_scan(
+            data.get("networks") or [], data.get("bss") or [])
+        self._wlan_fill_scan(scan_rows)
         self._wlan_fill_profiles(data.get("profiles") or [])
-        # 三个子页签任一有内容就允许导出：只有周边网络（无 BSS 权限）时也要能导。
-        self.wlan_export.setEnabled(
-            bool(bss_rows or data.get("networks") or data.get("profiles")))
+        # 两个子页签任一有内容就允许导出：只有可用网络（没拿到 BSS）时也要能导。
+        self.wlan_export.setEnabled(bool(scan_rows or data.get("profiles")))
 
     def _wlan_fill_adapters(self, adapters):
         """重建网卡下拉；blockSignals 避免重建时触发一次多余检测。"""
@@ -3540,40 +3531,30 @@ class MainWindow(QMainWindow):
             parts.append(f'<font color="{p["muted"]}">当前未连接任何无线网络</font>')
         self.wlan_status.setText("<br>".join(parts))
 
-    def _wlan_fill_networks(self, nets, bss_rows):
-        channels = _channel_by_ssid(bss_rows)
-        table = self.wlan_net_table
-        table.setSortingEnabled(False)
-        table.setRowCount(len(nets))
-        for row, item in enumerate(nets):
-            quality = int(item.get("quality") or 0)
-            dbm = wlan_tool.quality_to_dbm(quality)
-            values = [item.get("ssid", ""), dbm, f"{quality}%",
-                      channels.get(item.get("ssid", ""), ""),
-                      item.get("phy", ""), item.get("security", ""),
-                      item.get("profile_hint", ""),
-                      "是" if item.get("connectable") else "否"]
-            for col, value in enumerate(values):
-                cell = QTableWidgetItem(str(value))
-                if col in (1, 2, 3):
-                    cell.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
-                table.setItem(row, col, cell)
-        table.setSortingEnabled(True)
-
-    def _wlan_fill_bss(self, rows):
-        table = self.wlan_bss_table
+    def _wlan_fill_scan(self, rows):
+        """渲染合并后的扫描结果：一行一个接入点，默认按信号强弱排序。"""
+        table = self.wlan_scan_table
         table.setSortingEnabled(False)
         table.setRowCount(len(rows))
         for row, item in enumerate(rows):
-            values = [item.get("ssid") or "（隐藏）", item.get("bssid", ""),
-                      item.get("rssi_dbm", 0), f"{item.get('quality', 0)}%",
-                      item.get("channel", 0), item.get("phy", "")]
+            values = [i18n.tr(item.get("ssid", "")), item.get("bssid", ""),
+                      item.get("rssi_dbm", 0), item.get("quality", 0),
+                      item.get("channel", 0), i18n.tr(item.get("phy", "")),
+                      _tr_security(item.get("security", "")),
+                      i18n.tr(item.get("profile_hint", "")),
+                      i18n.tr("是" if item.get("connectable") else "否")]
             for col, value in enumerate(values):
-                cell = QTableWidgetItem(str(value))
                 if col in (2, 3, 4):
+                    # 数值列按 int 存：按字符串排会把 "100%" 排到 "9%" 前面
+                    cell = QTableWidgetItem()
+                    cell.setData(Qt.DisplayRole, int(value))
                     cell.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
+                else:
+                    cell = QTableWidgetItem(str(value))
                 table.setItem(row, col, cell)
         table.setSortingEnabled(True)
+        # 默认按信号降序：最强在最上面。否则 Qt 会沿用第 0 列降序把 SSID 打乱。
+        table.sortByColumn(2, Qt.SortOrder.DescendingOrder)
 
     def _wlan_fill_profiles(self, rows):
         table = self.wlan_prof_table
@@ -3597,10 +3578,9 @@ class MainWindow(QMainWindow):
 
     def _export_wlan(self):
         """按当前子页签导出对应表格，沿用统一的 CSV/JSON 导出。"""
-        idx = max(0, min(self.wlan_inner.currentIndex(), 2))
+        idx = max(0, min(self.wlan_inner.currentIndex(), 1))
         table, kind, title = [
-            (self.wlan_net_table, "wlan_network", "无线周边网络"),
-            (self.wlan_bss_table, "wlan_bss", "无线接入点明细"),
+            (self.wlan_scan_table, "wlan_scan", "无线扫描结果"),
             (self.wlan_prof_table, "wlan_profile", "无线已保存配置审计"),
         ][idx]
         self._export_table(kind, title, table, {

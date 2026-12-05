@@ -42,9 +42,9 @@ LANG_NAMES = {
 # 键 = 界面中文原文（与源码字面量一致），值 = English。
 _EN: dict[str, str] = {
     # 主窗口
-    "NetDiag v10.16.1 网络诊断工具": "NetDiag v10.16.1 Network Diagnostics",
-    "NetDiag v10.16.1 · 本地运行，诊断数据不上传 · 端口/弱口令/指纹 + WMI + Syslog + 无线体检":
-        "NetDiag v10.16.1 · Runs locally, diagnostics never leave this machine · "
+    "NetDiag v10.16.2 网络诊断工具": "NetDiag v10.16.2 Network Diagnostics",
+    "NetDiag v10.16.2 · 本地运行，诊断数据不上传 · 端口/弱口令/指纹 + WMI + Syslog + 无线体检":
+        "NetDiag v10.16.2 · Runs locally, diagnostics never leave this machine · "
         "Port/weak-cred/fingerprint + WMI + Syslog + Wi-Fi checkup",
     # 标签页
     "📡  Ping 诊断": "📡  Ping",
@@ -903,11 +903,27 @@ _EXTRA_EN.update({
     "适配器体检": "Adapter Health",
     "尚未检测": "Not checked yet",
     "检测结果": "Results",
+    "扫描结果": "Scan Results",
+    "（隐藏）": "(hidden)",
+    # 无线安全类型是数据值（AUTH_NAMES / CIPHER_NAMES 拼出来的），
+    # 整串查不到，界面按 "/" 拆开逐段翻。
+    "开放": "Open",
+    "共享密钥": "Shared key",
+    "WPA-企业": "WPA-Enterprise",
+    "WPA-个人": "WPA-Personal",
+    "WPA2-企业": "WPA2-Enterprise",
+    "WPA2-个人": "WPA2-Personal",
+    "WPA3-企业": "WPA3-Enterprise",
+    "WPA3-个人": "WPA3-Personal",
+    "红外": "Infrared",
+    "无线扫描结果": "Wi-Fi Scan Results",
+    "无线已保存配置审计": "Saved Wi-Fi Profile Audit",
     "周边网络": "Nearby Networks",
     "接入点(BSS)": "Access Points (BSS)",
     "已保存配置": "Saved Profiles",
     "信号(dBm)": "Signal (dBm)",
     "质量": "Quality",
+    "质量(%)": "Quality (%)",
     "信道": "Channel",
     "物理层": "PHY",
     "加密": "Cipher",

@@ -7,7 +7,7 @@
 import ctypes
 import unittest
 
-from app import wlan_tool as wt
+from app import wlan_scan, wlan_tool as wt
 
 
 class TestChannel(unittest.TestCase):
@@ -285,6 +285,81 @@ class TestListItems(unittest.TestCase):
         """count 为 0 或负数时返回空，不构造零长数组。"""
         self.assertEqual(wt.list_items(None, wt.WlanProfileInfo, 0), ())
         self.assertEqual(wt.list_items(None, wt.WlanProfileInfo, -3), ())
+
+
+class TestMergeScan(unittest.TestCase):
+    """把可用网络列表与 BSS 列表合成一张表：一行一个 AP，元数据按 SSID 关联。"""
+
+    def test_join_by_ssid(self):
+        """同一 SSID 的多个 AP 各占一行，加密/已保存/可连接来自可用网络列表。"""
+        nets = [
+            {"ssid": "Home", "quality": 80, "security": "WPA2-个人/CCMP",
+             "profile_hint": "已保存", "connectable": True, "phy": "802.11ax"},
+            {"ssid": "Guest", "quality": 40, "security": "开放", "profile_hint": "",
+             "connectable": True, "phy": "802.11n"},
+        ]
+        bss = [
+            {"ssid": "Home", "bssid": "AA:AA:AA:AA:AA:01", "rssi_dbm": -55,
+             "quality": 82, "channel": 6, "phy": "802.11ax"},
+            {"ssid": "Home", "bssid": "AA:AA:AA:AA:AA:02", "rssi_dbm": -70,
+             "quality": 60, "channel": 11, "phy": "802.11ax"},
+            {"ssid": "Guest", "bssid": "BB:BB:BB:BB:BB:01", "rssi_dbm": -80,
+             "quality": 40, "channel": 1, "phy": "802.11n"},
+        ]
+        rows = wlan_scan.merge_scan(nets, bss)
+        self.assertEqual(len(rows), 3)
+        self.assertEqual([r["ssid"] for r in rows], ["Home", "Home", "Guest"])
+        home = rows[0]
+        self.assertEqual(home["bssid"], "AA:AA:AA:AA:AA:01")
+        self.assertEqual(home["security"], "WPA2-个人/CCMP")
+        self.assertEqual(home["profile_hint"], "已保存")
+        self.assertTrue(home["connectable"])
+
+    def test_network_without_bss_kept(self):
+        """系统缓存里有、本轮没扫到的 SSID 补一行，信号由质量换算。"""
+        nets = [{"ssid": "Ghost", "quality": 60, "security": "WPA2-个人/CCMP",
+                 "profile_hint": "", "connectable": False, "phy": "802.11ac"}]
+        rows = wlan_scan.merge_scan(nets, [])
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["bssid"], "")
+        self.assertEqual(rows[0]["rssi_dbm"], wt.quality_to_dbm(60))
+        self.assertEqual(rows[0]["channel"], 0)
+
+    def test_hidden_ssid_not_collapsed(self):
+        """空 SSID 显示为（隐藏）；多个隐藏 AP 各占一行，不能压成一条。"""
+        bss = [
+            {"ssid": "", "bssid": "CC:CC:CC:CC:CC:01", "rssi_dbm": -60,
+             "quality": 70, "channel": 3, "phy": "802.11n"},
+            {"ssid": "", "bssid": "CC:CC:CC:CC:CC:02", "rssi_dbm": -75,
+             "quality": 50, "channel": 9, "phy": "802.11n"},
+        ]
+        rows = wlan_scan.merge_scan([], bss)
+        self.assertEqual(len(rows), 2)
+        self.assertTrue(all(r["ssid"] == "（隐藏）" for r in rows))
+
+    def test_hidden_ssid_gets_metadata(self):
+        """隐藏 AP 的 SSID 在 BSS 里是空串、在可用网络里是（隐藏），仍要关联上。"""
+        nets = [{"ssid": "（隐藏）", "quality": 70, "security": "WPA2-个人/CCMP",
+                 "profile_hint": "已保存", "connectable": True, "phy": "802.11n"}]
+        bss = [{"ssid": "", "bssid": "CC:CC:CC:CC:CC:09", "rssi_dbm": -62,
+                "quality": 68, "channel": 6, "phy": "802.11n"}]
+        rows = wlan_scan.merge_scan(nets, bss)
+        # 只有一行：隐藏 AP 有了对应元数据后不再补第二行
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["ssid"], "（隐藏）")
+        self.assertEqual(rows[0]["security"], "WPA2-个人/CCMP")
+        self.assertEqual(rows[0]["profile_hint"], "已保存")
+
+    def test_group_order_by_strongest(self):
+        """组间按最强信号降序，保证强网络排在上面。"""
+        bss = [
+            {"ssid": "Weak", "bssid": "01", "rssi_dbm": -90, "quality": 20,
+             "channel": 1, "phy": "802.11n"},
+            {"ssid": "Strong", "bssid": "02", "rssi_dbm": -40, "quality": 100,
+             "channel": 6, "phy": "802.11ax"},
+        ]
+        rows = wlan_scan.merge_scan([], bss)
+        self.assertEqual([r["ssid"] for r in rows], ["Strong", "Weak"])
 
 
 if __name__ == "__main__":
